@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { ViewTransition } from "react";
 import Link from "next/link";
 import type { Cap } from "@/types/cap";
 import { colorName, productImage, productPath, referenceValue } from "@/data/catalogo";
@@ -6,13 +7,16 @@ import { FavoriteButton } from "./favorites";
 
 export function ProductCard({ cap, editorial = false, nested = false, eager = false }: { cap: Cap; editorial?: boolean; nested?: boolean; eager?: boolean }) {
   const Heading = nested ? "h3" : "h2";
+  const photo = (
+    <div className="catalog-card-media">
+      <Image src={productImage(cap)} fill loading={eager ? "eager" : "lazy"} alt={`Vista editorial de ${cap.nombre}`}
+        sizes={editorial ? "(max-width: 640px) 100vw, (max-width: 960px) 50vw, 60vw" : "(max-width: 520px) 100vw, (max-width: 960px) 50vw, 33vw"} />
+    </div>
+  );
   return (
     <article className="catalog-card">
       <Link className="catalog-card-link" href={productPath(cap)}>
-        <div className="catalog-card-media">
-          <Image src={productImage(cap)} fill loading={eager ? "eager" : "lazy"} alt={`Vista editorial de ${cap.nombre}`}
-            sizes={editorial ? "(max-width: 640px) 100vw, (max-width: 960px) 50vw, 60vw" : "(max-width: 520px) 100vw, (max-width: 960px) 50vw, 33vw"} />
-        </div>
+        {nested ? photo : <ViewTransition name={`cap-photo-${cap.id}`} share="product-morph" default="none">{photo}</ViewTransition>}
         <div className="catalog-card-copy">
           <p className="eyebrow">{cap.coleccion ?? cap.edicion}</p>
           <Heading>{cap.nombre}</Heading>

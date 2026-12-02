@@ -53,3 +53,17 @@ html:has([data-capverse-welcome][data-active]) .cinematic-stage .hero-dust { ani
   .hero-air-plane::before, .hero-dust { animation: none; }
   .hero-scroll::after { display: none; }
 }
+
+/* A named photo interpolates only when both routes render the same SKU. */
+::view-transition { pointer-events: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+::view-transition-group(.product-morph) {
+  animation-duration: var(--motion-share);
+  animation-timing-function: var(--motion-glide);
+}
+::view-transition-old(.product-morph), ::view-transition-new(.product-morph) {
+  animation-duration: var(--motion-share);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0s !important; }
+}

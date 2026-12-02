@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SiteNavigation } from "@/components/SiteNavigation";
+import { RouteArrival } from "@/components/RouteArrival";
 import "./globals.css";
 import "./motion.css";
 
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="es-CO" data-scroll-behavior="smooth">
-      <body><SiteNavigation />{children}</body>
+      <body><SiteNavigation /><RouteArrival />{children}</body>
     </html>
   );
 }
