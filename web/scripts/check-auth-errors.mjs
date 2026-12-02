@@ -1,0 +1,17 @@
+import fs from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+import ts from "typescript";
+const compiled={exports:{}};
+vm.runInNewContext(ts.transpile(fs.readFileSync("components/commerce/auth-errors.ts","utf8"),{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}),{module:compiled,exports:compiled.exports});
+const failure=compiled.exports.authFailure;
+assert.equal(failure({code:"over_email_send_rate_limit",status:429}).emailCooldown,true);
+assert.match(failure({code:"over_email_send_rate_limit"}).message,/correo/);
+assert.notEqual(failure({code:"invalid_credentials"}).message,failure({code:"email_not_confirmed"}).message);
+assert.match(failure({code:"otp_expired"}).message,/enlace/);
+assert.equal(failure({status:429}).emailCooldown,false);
+assert.equal(failure({name:"AuthRetryableFetchError"}).emailCooldown,false);
+const unsafe="smtp://private-user:private-password@internal.example/?token=private-token";
+for(const code of ["unexpected_failure",undefined]) assert.ok(!failure({code,message:unsafe}).message.includes("private"));
+assert.ok(!failure(null).message.includes("undefined"));
+console.log("Auth error mapping passed: email quota, unknown 429, credentials, unconfirmed account, expired link and no raw provider messages.");

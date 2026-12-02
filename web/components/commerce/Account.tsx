@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { caps } from "@/data/caps";
 import { validDesign } from "@/components/customizer/design";
 import { listDesigns, putDesignIfNewer } from "@/components/customizer/storage";
 import { cloud, cloudEnabled, useAccount } from "./supabase";
 import { syncPreferences } from "./preferences";
+import { authFailure } from "./auth-errors";
 import { formatPrice } from "@/data/catalogo";
 
 function stableDocument(value: unknown): string {
@@ -25,10 +26,32 @@ export function Account() {
   const [orders, setOrders] = useState<{ owner: string; rows: Order[]; failed: boolean }>();
   const [register, setRegister] = useState(false);
   const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
+  const [emailWait, setEmailWait] = useState(0);
   const [status, setStatus] = useState("");
   const owner = user?.id;
   const [recovering, setRecovering] = useState(false);
   const [profile, setProfile] = useState<{ owner: string; name: string }>();
+  useEffect(() => {
+    if (!emailWait) return;
+    const timer = window.setTimeout(() => setEmailWait(value => Math.max(0, value - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [emailWait]);
+  useEffect(() => {
+    let active = true;
+    function readLinkError() {
+      const url = new URL(window.location.href);
+      const hash = new URLSearchParams(url.hash.slice(1));
+      const code = hash.get("error_code") ?? url.searchParams.get("error_code");
+      if (!code && !hash.has("error") && !url.searchParams.has("error")) return;
+      queueMicrotask(() => { if (active) setStatus(authFailure({ code }).message); });
+      for (const key of ["error", "error_code", "error_description"]) url.searchParams.delete(key);
+      window.history.replaceState(window.history.state, "", url.pathname + url.search);
+    }
+    readLinkError();
+    window.addEventListener("hashchange", readLinkError);
+    return () => { active = false; window.removeEventListener("hashchange", readLinkError); };
+  }, []);
   useEffect(() => {
     if (!owner) return;
     let active = true;
@@ -57,15 +80,21 @@ export function Account() {
   }, [owner]);
 
   async function perform(work: () => Promise<string>) {
+    if (pending.current) return;
+    pending.current = true;
     setBusy(true);
     setStatus("");
     try { setStatus(await work()); }
     catch (error) {
-      setStatus(error && typeof error === "object" && "code" in error && error.code === "40001"
-        ? "Otro dispositivo modific\u00f3 este dise\u00f1o. Duplica tu dise\u00f1o local antes de recuperar la copia remota."
-        : "La operaci\u00f3n no se complet\u00f3. Comprueba la conexi\u00f3n y vuelve a intentarlo.");
+      if (error && typeof error === "object" && "code" in error && error.code === "40001") {
+        setStatus("Otro dispositivo modificó este diseño. Duplica tu diseño local antes de recuperar la copia remota.");
+      } else {
+        const failure = authFailure(error);
+        setStatus(failure.message);
+        if (failure.emailCooldown) setEmailWait(60);
+      }
     }
-    finally { setBusy(false); }
+    finally { pending.current = false; setBusy(false); }
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -74,12 +103,14 @@ export function Account() {
     const email = String(form.get("email")).trim();
     const password = String(form.get("password"));
     const recover = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "recover";
+    if ((recover || register) && emailWait > 0) return;
     if (recover) {
       const field = event.currentTarget.elements.namedItem("email") as HTMLInputElement;
       if (!field.reportValidity()) return;
       void perform(async () => {
         const { error } = await cloud().auth.resetPasswordForEmail(email, { redirectTo: location.origin + "/cuenta" });
         if (error) throw error;
+        setEmailWait(60);
         return "Si el correo tiene una cuenta, recibirás un enlace de recuperación.";
       });
       return;
@@ -88,7 +119,8 @@ export function Account() {
       const result = register
         ? await cloud().auth.signUp({ email, password, options: { emailRedirectTo: location.origin + "/cuenta" } })
         : await cloud().auth.signInWithPassword({ email, password });
-      if (result.error) return register ? "No se pudo registrar la cuenta." : "No se pudo iniciar sesión con esos datos.";
+      if (result.error) throw result.error;
+      if (register && !result.data.session) setEmailWait(60);
       return register && !result.data.session ? "Revisa tu correo para confirmar la cuenta." : "Sesión iniciada.";
     });
   }
@@ -125,7 +157,7 @@ export function Account() {
 
   return <>
     <p className="lab-status" role="status">{status}</p>
-    {recovering && user && <form className="glass lab-panel commerce-panel" onSubmit={(event) => {
+    {recovering && user && <form method="post" className="glass lab-panel commerce-panel" onSubmit={(event) => {
       event.preventDefault();
       const password = String(new FormData(event.currentTarget).get("newPassword"));
       void perform(async () => {
@@ -138,13 +170,14 @@ export function Account() {
       <label>Nueva contraseña<input type="password" name="newPassword" minLength={8} required autoComplete="new-password" /></label>
       <button disabled={busy} className="action action--primary">Guardar contraseña</button>
     </form>}
-    {!user ? <form className="glass lab-panel commerce-panel account-panel" onSubmit={submit}>
+    {!user ? <form method="post" className="glass lab-panel commerce-panel account-panel" onSubmit={submit}>
       <h2>{register ? "Crear cuenta" : "Iniciar sesión"}</h2>
+      {emailWait > 0 && <p role="status">Espera {emailWait} s antes de volver a solicitar un correo. El servicio puede seguir aplicando su límite temporal.</p>}
       <label className="catalog-field">Correo electrónico<input type="email" name="email" autoComplete="email" required /></label>
-      <label className="catalog-field">Contraseña<input type="password" name="password" minLength={8} autoComplete={register ? "new-password" : "current-password"} required /></label>
+      <label className="catalog-field">Contraseña<input type="password" name="password" minLength={register ? 8 : undefined} autoComplete={register ? "new-password" : "current-password"} required /></label>
       <div className="lab-actions">
-        <button name="action" value="recover" disabled={busy} formNoValidate>Recuperar contraseña</button>
-        <button className="action action--primary" disabled={busy}>{register ? "Registrarme" : "Entrar"}</button>
+        <button name="action" value="recover" disabled={busy || emailWait > 0} formNoValidate>Recuperar contraseña</button>
+        <button className="action action--primary" disabled={busy || (register && emailWait > 0)}>{register ? "Registrarme" : "Entrar"}</button>
         <button type="button" disabled={busy} onClick={() => { setRegister(!register); setStatus(""); }}>{register ? "Ya tengo cuenta" : "Crear una cuenta"}</button>
       </div>
     </form> : <>

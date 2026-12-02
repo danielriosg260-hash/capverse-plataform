@@ -35,6 +35,12 @@ try {
   assert.equal(catalogue.length, 6);
   assert.ok((await anon.from("capverse_orders").select("id")).error, "Anonymous order read must fail");
   assert.ok((await a.from("capverse_inventory").update({ stock:999 }).eq("sku","urban-noir")).error, "Client stock update must fail");
+  assert.equal((await anon.rpc("capverse_place_order",{request_id:randomUUID(),lines:[]})).error?.code,"42501","Anonymous RPC must fail");
+  assert.equal((await a.rpc("capverse_place_order",{request_id:randomUUID(),lines:[{sku:"urban-noir",quantity:11,quote:30000}]})).error?.code,"22023","Invalid quantity must fail before reserving");
+  assert.equal((await a.rpc("capverse_place_order",{request_id:randomUUID(),lines:[{sku:"qa-unknown-sku",quantity:1,quote:30000}]})).error?.code,"P0001","Unknown SKU must not create orders");
+  assert.ok((await a.from("capverse_orders").insert({owner,request_id:randomUUID(),total_cop:1,items:[]})).error,"Direct order insertion must fail");
+  assert.ok((await a.from("capverse_designs").update({revision:999}).eq("owner",owner)).error,"Direct revision update must fail");
+  assert.equal((await a.rpc("capverse_merge_preferences",{favorite_ids:["unknown-product"],cart_items:{}})).error?.code,"22023","Unknown favorites must fail");
   const merge = args => a.rpc("capverse_merge_preferences",args);
   for (const result of await Promise.all([
    merge({favorite_ids:["urban-001"],cart_items:{"urban-noir":2}}),
@@ -67,9 +73,14 @@ try {
    const after=ok(await anon.rpc("capverse_catalogue"),"Stock after order").flatMap(p=>p.variants).find(v=>v.id===sku);
    assert.equal(after.stock,variant.stock-1);
    assert.equal((await a.rpc("capverse_place_order",{request_id:randomUUID(),lines:[{sku,quantity:1,quote:1}]})).error?.code,after.stock>0?"P0002":"P0001");
-   console.log("Pedido de prueba registrado sin cobro; reserva ?nica e idempotencia verificadas.");
+   console.log("Pedido de prueba registrado sin cobro; reserva única e idempotencia verificadas.");
   } else console.log("Pedidos remotos omitidos: requieren CAPVERSE_ALLOW_TEST_ORDERS=true y SKU de prueba autorizado.");
-  console.log("PASS remoto: login, restauración de sesión, perfil, RLS entre propietarios, catálogo público, concurrencia de preferencias y disenos. Recuperación por correo y navegador aún requieren el enlace del buzón.");
+  for (const client of clients) {
+    ok(await client.auth.signOut({scope:"local"}),"Sign out");
+    assert.equal(ok(await client.auth.getSession(),"Session after logout").session,null);
+    assert.equal((await client.rpc("capverse_merge_preferences",{favorite_ids:[],cart_items:{}})).error?.code,"42501","Signed-out write must fail");
+  }
+  console.log("PASS remoto: login/logout, restauración de sesión, perfil, rechazos de pedidos, RLS entre propietarios, catálogo público, concurrencia de preferencias y disenos. Recuperación por correo y navegador aún requieren el enlace del buzón.");
  }
 } catch (error) {
  console.error("FAIL remoto:", error instanceof assert.AssertionError ? error.message : "Error de conexión o autenticación; no se imprimen credenciales ni respuestas privadas.");
