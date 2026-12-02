@@ -67,3 +67,38 @@ html:has([data-capverse-welcome][data-active]) .cinematic-stage .hero-dust { ani
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0s !important; }
 }
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  [data-motion-depth]::after {
+    content: "";
+    position: absolute;
+    inset: -15%;
+    opacity: 0;
+    pointer-events: none;
+    background: linear-gradient(124deg, transparent 42%, #d9fa9a2e 55%, #c7dbff13 60%, transparent 73%);
+    transform: translate3d(var(--depth-x, 0px), var(--depth-y, 0px), 0);
+    transition: opacity var(--motion-arrive) ease;
+  }
+  [data-motion-depth] img,
+  .catalog-card-link:hover [data-motion-depth] img,
+  .lookbook-product-link:hover [data-motion-depth] img {
+    filter: none;
+    transform: none;
+    transition: transform var(--motion-arrive) var(--motion-glide);
+  }
+  [data-motion-depth][data-depth-active]::after { opacity: 1; }
+  :is(.catalog-card-link, .lookbook-product-link):hover [data-motion-depth][data-depth-active] img {
+    transform: perspective(900px) translate3d(var(--depth-x, 0px), var(--depth-y, 0px), 0)
+      rotateX(var(--depth-tilt-x, 0deg)) rotateY(var(--depth-tilt-y, 0deg)) scale(1.055);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .favorite-toggle[aria-pressed="true"] > span:first-child,
+  .commerce-panel .lab-actions button[aria-pressed="true"],
+  .commerce-panel .lab-status:not(:empty) { animation: capverse-feedback var(--motion-arrive) var(--motion-glide); }
+  .cart-row, .catalog-empty { animation: capverse-arrive var(--motion-arrive) var(--motion-glide); }
+  .catalog-filter-panel[open] .catalog-facets { animation: capverse-arrive var(--motion-arrive) var(--motion-glide); }
+  :is(.hero-action .action, .commerce-panel .action--primary, .favorite-toggle, .lab-swatches button):active { scale: .95; }
+}
+@keyframes capverse-feedback { 0% { scale: .97; } 55% { scale: 1.035; } 100% { scale: 1; } }
+@keyframes capverse-arrive { from { opacity: .66; translate: 0 7px; } to { opacity: 1; translate: 0; } }

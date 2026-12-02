@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { useCapverseReducedMotion } from "./useReducedMotion";
+import { DepthSurface } from "./DepthSurface";
 import type { Cap } from "@/types/cap";
 import { formatPrice, productImage, productPath } from "@/data/catalogo";
 
@@ -18,7 +19,8 @@ export function HorizontalGallery({ caps }: { caps: Cap[] }) {
           viewport={{ once: true, amount: .18 }}
           transition={reduced ? { duration: 0 } : { duration: .46, delay: Math.min(position, 2) * .045, ease: [.16, 1, .3, 1] }}>
           <article className="product-card glass" id={"producto-" + cap.id} tabIndex={-1}>
-            <Link className="product-image lookbook-product-link" href={productPath(cap)} aria-label={`Ver ficha de ${cap.nombre}`}>
+            <Link className="lookbook-product-link" href={productPath(cap)} aria-label={`Ver ficha de ${cap.nombre}`}>
+              <DepthSurface className="product-image">
               <Image
                 src={productImage(cap)}
                 alt=""
@@ -26,6 +28,7 @@ export function HorizontalGallery({ caps }: { caps: Cap[] }) {
                 loading={position < 2 ? "eager" : "lazy"}
                 sizes="(max-width: 520px) 100vw, (max-width: 960px) 50vw, 33vw"
               />
+              </DepthSurface>
             </Link>
             <div className="product-copy lookbook-product-copy">
               <p className="eyebrow">{cap.edicion}</p>

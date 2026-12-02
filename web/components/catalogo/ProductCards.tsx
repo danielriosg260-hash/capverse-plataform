@@ -4,14 +4,15 @@ import Link from "next/link";
 import type { Cap } from "@/types/cap";
 import { colorName, productImage, productPath, referenceValue } from "@/data/catalogo";
 import { FavoriteButton } from "./favorites";
+import { DepthSurface } from "../DepthSurface";
 
 export function ProductCard({ cap, editorial = false, nested = false, eager = false }: { cap: Cap; editorial?: boolean; nested?: boolean; eager?: boolean }) {
   const Heading = nested ? "h3" : "h2";
   const photo = (
-    <div className="catalog-card-media">
+    <DepthSurface className="catalog-card-media">
       <Image src={productImage(cap)} fill loading={eager ? "eager" : "lazy"} alt={`Vista editorial de ${cap.nombre}`}
         sizes={editorial ? "(max-width: 640px) 100vw, (max-width: 960px) 50vw, 60vw" : "(max-width: 520px) 100vw, (max-width: 960px) 50vw, 33vw"} />
-    </div>
+    </DepthSurface>
   );
   return (
     <article className="catalog-card">
