@@ -23,6 +23,9 @@ export function CollectionPreview() {
   const constructionY = useTransform(scrollYProgress, [0.28, 0.65], [18, -10]);
   const identityOpacity = useTransform(scrollYProgress, [0.26, 0.55], [.58, 1]);
   const identityY = useTransform(scrollYProgress, [0.26, 0.55], [14, 0]);
+  const textureLabelY = useTransform(scrollYProgress, [0.25, 0.4], [8, 0]);
+  const buildLabelY = useTransform(scrollYProgress, [0.32, 0.48], [10, 0]);
+  const identityLabelY = useTransform(scrollYProgress, [0.39, 0.55], [12, 0]);
   const lightX = useSpring(50, reflectionSpring);
   const lightY = useSpring(50, reflectionSpring);
   const lightOpacity = useSpring(0, reflectionSpring);
@@ -66,9 +69,9 @@ export function CollectionPreview() {
           <motion.span style={reduced ? undefined : { y: titleFinish }}>cada costura.</motion.span>
         </h2>
         <motion.div className="preview-story" style={reduced ? undefined : { opacity: identityOpacity, y: identityY }}>
-          <p><span>01</span> Textura</p>
-          <p><span>02</span> Construcción</p>
-          <p><span>03</span> Identidad</p>
+          <motion.p style={reduced ? undefined : { y: textureLabelY }}><span>01</span> Textura</motion.p>
+          <motion.p style={reduced ? undefined : { y: buildLabelY }}><span>02</span> Construcción</motion.p>
+          <motion.p style={reduced ? undefined : { y: identityLabelY }}><span>03</span> Identidad</motion.p>
         </motion.div>
       </div>
     </section>

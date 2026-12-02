@@ -52,6 +52,7 @@ html:has([data-capverse-welcome][data-active]) .cinematic-stage .hero-dust { ani
 @media (prefers-reduced-motion: reduce) {
   .hero-air-plane::before, .hero-dust { animation: none; }
   .hero-scroll::after { display: none; }
+  .preview-story > p { transform: none !important; }
 }
 
 /* A named photo interpolates only when both routes render the same SKU. */
