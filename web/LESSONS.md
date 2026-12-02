@@ -20,4 +20,5 @@
 - Reserve stock and persist the confirmed order in one database transaction. Lock inventory by SKU order and store request IDs per buyer for safe retries.
 - Keep the avatar and studio on the same CapModel so finishes, colors and graphics render from the same document.
 - Keep the welcome layer's CSS names prefixed. The Tailwind/Turbopack pipeline can emit unscoped CSS from a module alongside class names mapped by Next, and shared names such as `wordmark` can affect the underlying page.
-- Gate the welcome layer from a document-parser script and use a fail-open deadline that is independent of React hydration.
+- Open the welcome dialog after hydration, with a cleanup deadline and reduced-motion bypass.
+- Identify preset swatches by the cap part, since several parts can share the same hex value.
