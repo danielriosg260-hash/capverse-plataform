@@ -22,3 +22,5 @@
 - Keep the welcome layer's CSS names prefixed. The Tailwind/Turbopack pipeline can emit unscoped CSS from a module alongside class names mapped by Next, and shared names such as `wordmark` can affect the underlying page.
 - Open the welcome dialog after hydration, with a cleanup deadline and reduced-motion bypass.
 - Identify preset swatches by the cap part, since several parts can share the same hex value.
+
+- Start welcome timelines only after at least one image has decoded, and keep a visible fallback for slow or unavailable images.
