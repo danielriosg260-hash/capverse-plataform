@@ -52,7 +52,7 @@ export function PresetPanel({ select, random }: { select: (id: number) => void; 
   return <>
     <div className="lab-presets">{presets.map((preset, index) => (
       <button type="button" key={preset.name} onClick={() => select(index)}>
-        <span aria-hidden="true">{preset.colors.slice(0, 3).map((color) => <i key={color} style={{ backgroundColor: color }} />)}</span>{preset.name}
+        <span aria-hidden="true">{parts.slice(0, 3).map((part, slot) => <i key={part} style={{ backgroundColor: preset.colors[slot] }} />)}</span>{preset.name}
       </button>
     ))}</div>
     <button type="button" className="action action--secondary" onClick={random}>Sorpréndeme <span aria-hidden="true">↗</span></button>
