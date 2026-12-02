@@ -6,6 +6,9 @@ import { useEffect, useRef } from "react";
 import { startRibbon } from "./welcome-ribbon";
 
 let played = false;
+const prepareLimit = 1800;
+const ribbonDeadline = 4900;
+const fallbackDeadline = 1450;
 
 export function WelcomeOverlay({ images }: { images: readonly string[] }) {
   const layer = useRef<HTMLDialogElement>(null);
@@ -17,12 +20,22 @@ export function WelcomeOverlay({ images }: { images: readonly string[] }) {
     const preference = matchMedia("(prefers-reduced-motion: reduce)");
     if (!dialog || !gate || pathname !== "/" || played || preference.matches) return;
 
-    const previousFocus = document.activeElement;
+    const tiles = [...dialog.querySelectorAll<HTMLElement>("[data-welcome-tile]")];
+    const decoded = new Set<HTMLElement>();
+    let disposed = false;
+    let started = false;
+    let previousFocus: Element | null = null;
+    let stopTimer: number;
     let stopRibbon: (() => void) | undefined;
+
     function cleanup() {
+      disposed = true;
       stopRibbon?.();
-      window.clearTimeout(timer);
+      window.clearTimeout(prepareTimer);
+      window.clearTimeout(stopTimer);
       window.removeEventListener("pagehide", finish);
+      window.removeEventListener("pointerdown", interrupt);
+      window.removeEventListener("keydown", interrupt);
       gate?.removeEventListener("capverse:welcome-end", finish);
       dialog?.removeEventListener("cancel", cancel);
       dialog?.removeEventListener("animationend", reveal);
@@ -31,14 +44,18 @@ export function WelcomeOverlay({ images }: { images: readonly string[] }) {
       if (dialog?.open) dialog.close();
     }
     function finish() {
+      if (disposed) return;
       played = true;
       const restoreFocus = dialog?.contains(document.activeElement);
       cleanup();
       if (restoreFocus) {
-        const destination = previousFocus instanceof HTMLElement && previousFocus.getClientRects().length && previousFocus !== document.body
+        const destination = previousFocus instanceof HTMLElement && previousFocus !== document.body && previousFocus.getClientRects().length
           ? previousFocus : document.getElementById("contenido");
         destination?.focus({ preventScroll: true });
       }
+    }
+    function interrupt() {
+      if (!started) finish();
     }
     function cancel(event: Event) {
       event.preventDefault();
@@ -50,21 +67,39 @@ export function WelcomeOverlay({ images }: { images: readonly string[] }) {
     function onPreference() {
       if (preference.matches) finish();
     }
+    function begin() {
+      if (disposed || started || !dialog || !gate) return;
+      started = true;
+      window.clearTimeout(prepareTimer);
+      const visibleTiles = tiles.filter((tile) => decoded.has(tile));
+      previousFocus = document.activeElement;
+      try {
+        gate.dataset.active = visibleTiles.length ? "ribbon" : "fallback";
+        const now = performance.now();
+        dialog.showModal();
+        if (visibleTiles.length) stopRibbon = startRibbon(dialog, now, visibleTiles);
+        stopTimer = window.setTimeout(finish, visibleTiles.length ? ribbonDeadline : fallbackDeadline);
+      } catch {
+        finish();
+      }
+    }
 
-    const timer = window.setTimeout(finish, 4900);
     window.addEventListener("pagehide", finish, { once: true });
+    window.addEventListener("pointerdown", interrupt, { passive: true });
+    window.addEventListener("keydown", interrupt);
     gate.addEventListener("capverse:welcome-end", finish);
     dialog.addEventListener("cancel", cancel);
     dialog.addEventListener("animationend", reveal);
     preference.addEventListener("change", onPreference);
-    try {
-      const started = performance.now();
-      gate.dataset.active = "";
-      dialog.showModal();
-      stopRibbon = startRibbon(dialog, started);
-    } catch {
-      finish();
-    }
+    const prepareTimer = window.setTimeout(begin, prepareLimit);
+    void Promise.allSettled(tiles.map(async (tile) => {
+      const image = tile.querySelector("img");
+      if (!image) return;
+      // The closed dialog is outside lazy loading's intersection window.
+      image.loading = "eager";
+      await image.decode();
+      if (image.naturalWidth > 0) decoded.add(tile);
+    })).then(begin);
     return cleanup;
   }, [pathname]);
 
