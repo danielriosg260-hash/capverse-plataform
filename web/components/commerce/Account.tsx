@@ -6,6 +6,7 @@ import { caps } from "@/data/caps";
 import { validDesign } from "@/components/customizer/design";
 import { listDesigns, putDesign } from "@/components/customizer/storage";
 import { cloud, cloudEnabled, useAccount } from "./supabase";
+import { syncPreferences } from "./preferences";
 import { formatPrice } from "@/data/catalogo";
 
 type Order = {
@@ -20,6 +21,24 @@ export function Account() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const owner = user?.id;
+  const [recovering, setRecovering] = useState(false);
+  const [profile, setProfile] = useState<{ owner: string; name: string }>();
+  useEffect(() => {
+    if (!owner) return;
+    let active = true;
+    void cloud().from("capverse_profiles").select("display_name").eq("owner", owner).maybeSingle().then(({ data }) => {
+      if (active) setProfile({ owner, name: data?.display_name ?? "" });
+    });
+    return () => { active = false; };
+  }, [owner]);
+  useEffect(() => {
+    if (!cloudEnabled) return;
+    const { data } = cloud().auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") setRecovering(true);
+      if (event === "SIGNED_OUT") setRecovering(false);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
 
   useEffect(() => {
     if (!owner) return;
@@ -44,6 +63,17 @@ export function Account() {
     const form = new FormData(event.currentTarget);
     const email = String(form.get("email")).trim();
     const password = String(form.get("password"));
+    const recover = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "recover";
+    if (recover) {
+      const field = event.currentTarget.elements.namedItem("email") as HTMLInputElement;
+      if (!field.reportValidity()) return;
+      void perform(async () => {
+        const { error } = await cloud().auth.resetPasswordForEmail(email, { redirectTo: location.origin + "/cuenta" });
+        if (error) throw error;
+        return "Si el correo tiene una cuenta, recibirás un enlace de recuperación.";
+      });
+      return;
+    }
     void perform(async () => {
       const result = register
         ? await cloud().auth.signUp({ email, password, options: { emailRedirectTo: location.origin + "/cuenta" } })
@@ -81,19 +111,48 @@ export function Account() {
 
   return <>
     <p className="lab-status" role="status">{status}</p>
+    {recovering && user && <form className="glass lab-panel commerce-panel" onSubmit={(event) => {
+      event.preventDefault();
+      const password = String(new FormData(event.currentTarget).get("newPassword"));
+      void perform(async () => {
+        const { error } = await cloud().auth.updateUser({ password });
+        if (error) throw error;
+        setRecovering(false);
+        return "Contraseña actualizada.";
+      });
+    }}>
+      <label>Nueva contraseña<input type="password" name="newPassword" minLength={8} required autoComplete="new-password" /></label>
+      <button disabled={busy} className="action action--primary">Guardar contraseña</button>
+    </form>}
     {!user ? <form className="glass lab-panel commerce-panel account-panel" onSubmit={submit}>
       <h2>{register ? "Crear cuenta" : "Iniciar sesión"}</h2>
       <label className="catalog-field">Correo electrónico<input type="email" name="email" autoComplete="email" required /></label>
-      <label className="catalog-field">Contraseña<input type="password" name="password" minLength={6} autoComplete={register ? "new-password" : "current-password"} required /></label>
+      <label className="catalog-field">Contraseña<input type="password" name="password" minLength={8} autoComplete={register ? "new-password" : "current-password"} required /></label>
       <div className="lab-actions">
+        <button name="action" value="recover" disabled={busy} formNoValidate>Recuperar contrase?a</button>
         <button className="action action--primary" disabled={busy}>{register ? "Registrarme" : "Entrar"}</button>
         <button type="button" disabled={busy} onClick={() => { setRegister(!register); setStatus(""); }}>{register ? "Ya tengo cuenta" : "Crear una cuenta"}</button>
       </div>
     </form> : <>
       <div className="glass lab-panel commerce-panel account-panel">
         <h2>{user.email ?? "Mi cuenta CAPVERSE"}</h2>
+        <form key={profile?.owner === user.id ? profile.name : user.id} onSubmit={(event) => {
+          event.preventDefault();
+          const display_name = String(new FormData(event.currentTarget).get("displayName")).trim();
+          void perform(async () => {
+            const { error } = await cloud().from("capverse_profiles").upsert({ owner: user.id, display_name });
+            if (error) throw error;
+            setProfile({ owner: user.id, name: display_name });
+            return "Nombre de perfil guardado.";
+          });
+        }}>
+          <label>Nombre de perfil<input name="displayName" defaultValue={profile?.owner === user.id ? profile.name : ""} maxLength={80} required autoComplete="nickname" /></label>
+          <button disabled={busy}>Guardar nombre</button>
+        </form>
         <p>Respalda o recupera tus diseños. Al recuperar se conserva la versión más reciente de cada diseño.</p>
         <div className="lab-actions">
+          <button disabled={busy} onClick={() => void perform(() => syncPreferences(user.id, false))}>Respaldar favoritos y carrito</button>
+          <button disabled={busy} onClick={() => void perform(() => syncPreferences(user.id, true))}>Recuperar favoritos y carrito</button>
           <button disabled={busy} onClick={() => void perform(() => sync(false))}>Respaldar diseños</button>
           <button disabled={busy} onClick={() => void perform(() => sync(true))}>Recuperar diseños</button>
           <button disabled={busy} onClick={() => void perform(async () => {

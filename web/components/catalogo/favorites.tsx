@@ -59,3 +59,10 @@ export function FavoriteButton({ id, name, labeled = false }: { id: string; name
     </button>
   );
 }
+
+export function mergeFavorites(ids: readonly string[]) {
+  const next = [...new Set([...readFavorites(), ...ids])];
+  localStorage.setItem(storageKey, JSON.stringify(next));
+  readFavorites();
+  listeners.forEach(listener => listener());
+}
