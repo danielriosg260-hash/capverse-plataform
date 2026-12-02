@@ -127,3 +127,6 @@ html:has([data-capverse-welcome][data-active]) {
   .capverse-entry-tile { width: clamp(10rem, 58vw, 17rem); aspect-ratio: 1.24; }
   .capverse-entry-ribbon { perspective: 720px; }
 }
+
+.capverse-entry-gate[data-active="fallback"] .capverse-entry-layer { animation-duration: 1.2s; }
+.capverse-entry-gate[data-active="fallback"] .capverse-entry-brand { animation: none; opacity: 1; }

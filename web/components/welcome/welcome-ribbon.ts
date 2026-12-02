@@ -1,5 +1,4 @@
 const ribbonDuration = 3140;
-const firstFrame = 120;
 const sampleCount = 90;
 
 type PathPoint = { x: number; y: number; tilt: number; turn: number; distance: number };
@@ -7,8 +6,9 @@ type PathPoint = { x: number; y: number; tilt: number; turn: number; distance: n
 function makePath(width: number, height: number, tileWidth: number) {
   const points: PathPoint[] = [];
   const margin = tileWidth * .78;
+  const start = tileWidth * .2;
   for (let i = 0; i <= sampleCount; i++) {
-    const x = -margin + (width + margin * 2) * i / sampleCount;
+    const x = start + (width + margin - start) * i / sampleCount;
     const bend = Math.max(0, Math.min(1, (x / width - .32) / .36));
     const turn = Math.sin(Math.PI * bend);
     const y = height * (.245 + .486 * bend * bend * (3 - 2 * bend));
@@ -19,8 +19,7 @@ function makePath(width: number, height: number, tileWidth: number) {
   return points;
 }
 
-export function startRibbon(dialog: HTMLDialogElement, started: number) {
-  const tiles = [...dialog.querySelectorAll<HTMLElement>("[data-welcome-tile]")];
+export function startRibbon(dialog: HTMLDialogElement, started: number, tiles: readonly HTMLElement[]) {
   let animations: Animation[] = [];
 
   function animate() {
@@ -46,8 +45,8 @@ export function startRibbon(dialog: HTMLDialogElement, started: number) {
     for (const [index, tile] of tiles.entries()) {
       const animation = tile.animate(keyframes, {
         duration: length / speed,
-        delay: firstFrame + interval * index / speed,
-        fill: "both",
+        delay: interval * index / speed,
+        fill: "forwards",
       });
       animation.currentTime = elapsed;
       animations.push(animation);
