@@ -6,7 +6,6 @@ import { caps } from "@/data/caps";
 export const inventory = new Map(caps.flatMap((cap) => (cap.variantes ?? []).map((variant) => [variant.id, { cap, variant }] as const)));
 export type Cart = Record<string, number>;
 const emptyCart: Cart = {};
-const emptyComparison: string[] = [];
 
 function localStore<T>(key: string, empty: T, parse: (value: unknown) => T) {
   let snapshot = empty;
@@ -50,8 +49,6 @@ export const cart = localStore("capverse:carrito", emptyCart, (value) => {
   return Object.fromEntries(Object.entries(value).filter(([id, count]) =>
     inventory.has(id) && Number.isInteger(count) && count >= 1 && count <= 10));
 });
-export const comparison = localStore("capverse:comparar", emptyComparison, (value) =>
-  Array.isArray(value) ? [...new Set(value.filter((id): id is string => caps.some((cap) => cap.id === id)))].slice(0, 3) : emptyComparison);
 
 export function setQuantity(id: string, quantity: number) {
   cart.update((current) => {

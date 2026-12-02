@@ -8,6 +8,9 @@ assert(["localhost", "127.0.0.1"].includes(debug.hostname));
 const legacy = await fetch(new URL("/colecciones", app), { redirect: "manual" });
 assert.equal(legacy.status, 308);
 assert.equal(legacy.headers.get("location"), "/catalogo#colecciones-catalogo");
+const retiredComparison = await fetch(new URL("/comparar", app), { redirect: "manual" });
+assert.equal(retiredComparison.status, 308);
+assert.equal(retiredComparison.headers.get("location"), "/catalogo");
 
 const target = await (await fetch(new URL("/json/new?about:blank", debug), { method: "PUT" })).json();
 const socket = new WebSocket(target.webSocketDebuggerUrl);
@@ -49,6 +52,7 @@ async function until(expression, label) {
 }
 
 try {
+  await command("Page.bringToFront");
   await command("Network.enable");
   await command("Network.setCacheDisabled", { cacheDisabled: true });
   await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
@@ -86,6 +90,13 @@ try {
   const midpoint = JSON.stringify(middle.map(({ x }) => x));
   await until(`(${flight}).every((cap, i) => Math.abs(cap.x - ${midpoint}[i]) < 5)`, "Reversing scroll should restore the caps' positions");
 
+  const stored = {
+    "capverse:comparar": '["urban-001"]',
+    "capverse:favoritos": '["urban-001"]',
+    "capverse:carrito": '{"urban-noir":2}',
+    "capverse:regression-other": "keep",
+  };
+  await evaluate(`Object.entries(${JSON.stringify(stored)}).forEach(([key, value]) => localStorage.setItem(key, value))`);
   await command("Network.setBlockedURLs", { urls: ["*coverflow*"] });
   await command("Page.reload", { ignoreCache: true });
   await until(`(() => {
@@ -95,6 +106,12 @@ try {
   })()`, "A visible brand fallback should replace unavailable photos");
   await until('!document.querySelector("dialog[open]") && !!document.querySelector("main h1")', "Fallback must close automatically");
 
+  await until('localStorage.getItem("capverse:comparar") === null', "The retired key should be removed");
+  for (const key of ["capverse:favoritos", "capverse:carrito", "capverse:regression-other"]) {
+    assert.equal(await evaluate(`localStorage.getItem(${JSON.stringify(key)})`), stored[key]);
+  }
+  assert.equal(await evaluate(`!!document.querySelector('a[href="/comparar"]')`), false);
+
   await command("Network.setBlockedURLs", { urls: [] });
   await command("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   await command("Page.navigate", { url: new URL("/catalogo#colecciones-catalogo", app).href });
@@ -102,7 +119,7 @@ try {
   assert.equal(await evaluate('!!document.querySelector("header a[href=\'/colecciones\']")'), false);
   await evaluate('document.querySelectorAll("#colecciones-catalogo a")[1].click()');
   await until('new URLSearchParams(location.search).has("coleccion") && document.querySelectorAll(".catalog-card").length > 0', "Collection filter should show products");
-  console.log("Verified mobile ribbon, flight and reversal, image failure fallback, redirect and collection filter.");
+  console.log("Verified mobile ribbon, flight and reversal, image fallback, redirects, collection filter, and targeted storage cleanup.");
 } finally {
   socket.close();
   await fetch(new URL("/json/close/" + target.id, debug));

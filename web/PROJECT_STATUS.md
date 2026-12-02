@@ -2,7 +2,7 @@
 
 ## Entrega de continuación
 - Probador virtual para Urban Cap Classic con un maniquí conceptual, orientaciones de visera, tres poses y carga de diseños locales.
-- Comparador y carrito persistentes. Supabase Auth, migración de inventario, pedidos y respaldo de diseños. Los pedidos se registran con controles de precio, stock, permisos y reintentos.
+- Carrito persistente. La ruta anterior del Comparador redirige a Catálogo. Supabase Auth, migración de inventario, pedidos y respaldo de diseños. Los pedidos se registran con controles de precio, stock, permisos y reintentos.
 - Lookbook y campaña con fecha configurable y cuenta regresiva.
 - Pendientes de recursos y puesta en servicio: geometría en Blender, configuración del proyecto Supabase de destino, correo de Auth, existencias reales y fecha de lanzamiento.
 - Las notas siguientes recogen la línea base y la evolución anterior a esta entrega.

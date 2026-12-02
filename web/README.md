@@ -48,7 +48,7 @@ La compilación incluye los recursos locales. El catálogo presenta precios de r
 ## Etapas 7 y 8
 
 - **Probador 3D**. Abre `/probador`, selecciona un diseño guardado y cambia la pose o la orientación de la visera. Usa el maniquí conceptual incluido con el modelo de Urban Cap Classic. La geometría que requiere Blender queda aplazada.
-- **Comparador y carrito**. Desde las fichas agrega hasta tres gorras al comparador y selecciona una variante para el carrito. Las selecciones y cantidades se conservan en el navegador.
+- **Carrito**. Desde las fichas selecciona una variante para añadirla al carrito. Las selecciones y cantidades se conservan en el navegador.
 - **Cuenta y pedidos**. Supabase permite crear una cuenta, respaldar y recuperar diseños y registrar pedidos con existencias y cotización verificadas en Postgres. El pedido registra las líneas y sus precios en COP. El flujo comercial de esta entrega registra el pedido sin procesar un pago.
 - **Lookbook y lanzamientos**. Incluye un recorrido editorial por las seis gorras y una campaña con fecha configurable. Con la fecha vacía se muestra el estado sin anuncio.
 

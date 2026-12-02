@@ -34,3 +34,7 @@ La revisión de fuentes confirmó dos composiciones distintas. La cinta de bienv
 Para desarrollo, desde `C:\Users\Tecnoparque\proyectos\CAPVERSE-PLATFORM\web`, ejecutar `npm.cmd run dev` y abrir el URL Local que muestre Next. Para validar con un perfil aislado de Edge, proporcionar al script las URL de la app y de DevTools. Por ejemplo, `node scripts/check-visual-corrections.mjs http://localhost:3000 http://localhost:9353`.
 
 La misma regresión automatizada aprobó en desarrollo en 3191. En producción (3190), el barrido de 17 rutas no mostró errores de consola, imágenes rotas ni desbordamientos. Una prueba específica en una pestaña oculta abrió la ficha sin activar la transición nativa ni registrar errores. Se cerraron las instancias de Next de validación al terminar.
+
+## Actualización del alcance
+
+Se retiró el Comparador después de esta validación. La ruta anterior redirige a Catálogo con HTTP 308 y la aplicación elimina únicamente la clave local histórica de comparación. Las menciones anteriores registran las pruebas de esa fase.

@@ -974,14 +974,10 @@ a, summary { -webkit-tap-highlight-color: transparent; }
   align-items: center; gap: .9rem; padding: .8rem; border-radius: var(--radius-card);
 }
 .cart-row img { aspect-ratio: 1; object-fit: cover; border-radius: .45rem; }
-.cart-row a, .comparison-table a { color: var(--white); font-weight: 750; }
-.cart-row button, .comparison-table button { min-height: 44px; color: var(--accent); cursor: pointer; }
+.cart-row a { color: var(--white); font-weight: 750; }
+.cart-row button { min-height: 44px; color: var(--accent); cursor: pointer; }
 .cart-summary, .account-orders { margin-top: 1rem; }
 .account-panel { max-width: 40rem; }
-.comparison-table { overflow-x: auto; max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius-card); }
-.comparison-table table { border-collapse: collapse; width: 100%; text-align: left; }
-.comparison-table th, .comparison-table td { min-width: 8rem; padding: .75rem; border-bottom: 1px solid var(--line); }
-.comparison-table img { height: 7.5rem; object-fit: contain; }
 .lookbook-story, .drop-campaign { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-md); }
 .drop-campaign { border-radius: var(--radius-card); overflow: hidden; }
 .drop-image { position: relative; aspect-ratio: 1.36; }

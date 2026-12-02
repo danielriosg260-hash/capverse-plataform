@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { useFavorites } from "./catalogo/favorites";
 
@@ -9,6 +9,10 @@ export function SiteNavigation() {
   const path = usePathname();
   const menu = useRef<HTMLDetailsElement>(null);
   const count = useFavorites().length;
+  useEffect(() => {
+    try { localStorage.removeItem("capverse:comparar"); }
+    catch { /* Browser storage can be unavailable. */ }
+  }, []);
   return (
     <>
       <a className="skip-link" href="#contenido" onClick={(event) => {
@@ -38,7 +42,7 @@ export function SiteNavigation() {
               <summary>Más</summary>
               <div className="navigation-more-links glass">
                 {[
-                  ["/probador", "Probador 3D"], ["/comparar", "Comparador"], ["/lookbook", "Lookbook"],
+                  ["/probador", "Probador 3D"], ["/lookbook", "Lookbook"],
                   ["/lanzamientos", "Lanzamientos"], ["/cuenta", "Mi cuenta"],
                 ].map(([href, label]) => <Link key={href} href={href}
                   aria-current={path === href ? "page" : undefined}
