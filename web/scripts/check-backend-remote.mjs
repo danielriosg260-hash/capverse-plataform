@@ -46,6 +46,17 @@ try {
   for (const table of ["capverse_preferences","capverse_designs","capverse_orders"]) {
    assert.equal(ok(await b.from(table).select("owner").eq("owner",owner), "Cross-owner read").length,0);
   }
+  const now = new Date().toISOString();
+  const design = { schema:1, id:randomUUID(), productId:"urban-001", versionModelo:"urban-pilot-v1", name:"CAPVERSE QA concurrency", created:now, updated:now,
+    colores:{corona:"#313946",visera:"#292f3a",boton:"#313946",cierre:"#313946",costuras:"#606771"}, acabados:{}, graphics:{} };
+  const revision=ok(await a.rpc("capverse_save_design_versioned",{design,expected_revision:0}),"Create test design");
+  assert.equal(revision,1);
+  const results=await Promise.all(["device-a","device-b"].map(name=>a.rpc("capverse_save_design_versioned",{design:{...design,name},expected_revision:revision})));
+  assert.equal(results.filter(r=>!r.error).length,1,"Exactly one concurrent edit should succeed");
+  assert.equal(results.filter(r=>r.error?.code==="40001").length,1,"A stale edit must surface a conflict");
+  const winner=ok(await a.from("capverse_designs").select("document,revision").eq("design_id",design.id).single(),"Read winning design");
+  assert.equal(winner.revision,2);
+  assert.equal(ok(await a.rpc("capverse_save_design_versioned",{design:winner.document,expected_revision:1}),"Retry identical design"),2);
   if (process.env.CAPVERSE_ALLOW_TEST_ORDERS === "true") {
    const sku = process.env.CAPVERSE_TEST_ORDER_SKU;
    const variant = catalogue.flatMap(p=>p.variants).find(v=>v.id===sku);
@@ -58,7 +69,7 @@ try {
    assert.equal((await a.rpc("capverse_place_order",{request_id:randomUUID(),lines:[{sku,quantity:1,quote:1}]})).error?.code,after.stock>0?"P0002":"P0001");
    console.log("Pedido de prueba registrado sin cobro; reserva ?nica e idempotencia verificadas.");
   } else console.log("Pedidos remotos omitidos: requieren CAPVERSE_ALLOW_TEST_ORDERS=true y SKU de prueba autorizado.");
-  console.log("PASS remoto: login, restauración de sesión, perfil, RLS entre propietarios, catálogo público, concurrencia de preferencias. Recuperación por correo y navegador aún requieren el enlace del buzón.");
+  console.log("PASS remoto: login, restauración de sesión, perfil, RLS entre propietarios, catálogo público, concurrencia de preferencias y disenos. Recuperación por correo y navegador aún requieren el enlace del buzón.");
  }
 } catch (error) {
  console.error("FAIL remoto:", error instanceof assert.AssertionError ? error.message : "Error de conexión o autenticación; no se imprimen credenciales ni respuestas privadas.");

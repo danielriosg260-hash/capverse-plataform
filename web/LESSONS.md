@@ -28,3 +28,4 @@
 
 - Un reintento de pedido con respuesta perdida debe llegar al RPC con su UUID y cotizacion originales, aunque la primera reserva haya agotado el stock. Rechazos definitivos liberan ese UUID.
 - Los respaldos read/merge/upsert pierden escrituras entre dispositivos: combinar preferencias en una transaccion del servidor y usar revisiones esperadas para disenos.
+- Al transferir semillas SQL desde Windows PowerShell usar Get-Content -Raw -Encoding UTF8; comprobar acentos tambien contra el catalogo remoto. Reparar solo coincidencias exactas sin sobrescribir contenido editado.

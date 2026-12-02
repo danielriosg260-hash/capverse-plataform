@@ -1,5 +1,5 @@
 -- Authorized TEST project only. All fixtures and inventory changes roll back, including on failure.
--- Run after migrations 001..004; this is a PostgreSQL test, not an email-delivery test.
+-- Run after the five schema migrations (and the optional encoding correction); this is a PostgreSQL test, not an email-delivery test.
 begin;
 create temporary table capverse_test_ids as select gen_random_uuid() a, gen_random_uuid() b, gen_random_uuid() design, gen_random_uuid() request;
 grant select on capverse_test_ids to authenticated, anon;
