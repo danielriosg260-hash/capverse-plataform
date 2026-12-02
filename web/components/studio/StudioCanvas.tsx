@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, type RefObject } from "react";
+import { Suspense, useEffect, useRef, type RefObject } from "react";
 import { Canvas, useLoader, useThree } from "@react-three/fiber";
 import { PerspectiveCamera } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -17,13 +17,17 @@ export function clearStudioModel(src: string) {
 export function StudioLoading() {
   const { active, progress } = useProgress();
   const measured = active && progress > 0 && progress < 100;
-  return <p role="status" className="studio-loading">Cargando modelo 3D{measured ? ` · ${Math.round(progress)} %` : "…"}</p>;
+  return <p role="status" className="studio-loading">
+    Cargando modelo 3D{measured ? ` · ${Math.round(progress)} %` : "…"}
+    <span className="studio-loading-track" aria-hidden="true" />
+  </p>;
 }
 
 export type Capture = (type?: "image/png" | "image/webp") => Promise<Blob>;
 
-function CanvasLifecycle({ onLoss, captureRef, studio }: {
+function CanvasLifecycle({ onLoss, captureRef, studio, finishMaterialMotionRef }: {
   onLoss: () => void; captureRef?: RefObject<Capture | null>; studio: CapStudio;
+  finishMaterialMotionRef: RefObject<(() => void) | null>;
 }) {
   const gl = useThree((state) => state.gl);
   const scene = useThree((state) => state.scene);
@@ -40,6 +44,7 @@ function CanvasLifecycle({ onLoss, captureRef, studio }: {
     canvas.addEventListener("webglcontextlost", lost);
     if (captureRef) captureRef.current = (type = "image/png") => new Promise((resolve, reject) => {
       if (gl.getContext().isContextLost()) { reject(Error("El visor no está disponible.")); return; }
+      finishMaterialMotionRef.current?.();
       if (type === "image/png") {
         gl.render(scene, camera);
         canvas.toBlob((blob) => blob ? resolve(blob) : reject(Error("No se pudo capturar la vista.")), type);
@@ -79,7 +84,7 @@ function CanvasLifecycle({ onLoss, captureRef, studio }: {
       if (captureRef) captureRef.current = null;
       canvas.removeEventListener("webglcontextlost", lost);
     };
-  }, [gl, scene, camera, captureRef, onLoss, studio]);
+  }, [gl, scene, camera, captureRef, onLoss, studio, finishMaterialMotionRef]);
   return null;
 }
 
@@ -89,16 +94,18 @@ export function StudioCanvas({ studio, design, command, visible, reduced, auto, 
   highlight?: LabPart; captureRef?: RefObject<Capture | null>;
   onReady: () => void; onLoss: () => void; onEngaged: (value: boolean) => void;
 }) {
+  const finishMaterialMotionRef = useRef<(() => void) | null>(null);
   return (
     <Canvas dpr={[1, 1.5]} frameloop={visible ? "demand" : "never"} shadows
       camera={{ position: studio.camaras.general.posicion, fov: 39, near: .025, far: 14 }}
       gl={{ alpha: false, antialias: true, powerPreference: "high-performance" }}
       fallback={<p role="status" className="studio-loading">WebGL no disponible.</p>}>
-      <CanvasLifecycle studio={studio} onLoss={onLoss} captureRef={captureRef} />
+      <CanvasLifecycle studio={studio} onLoss={onLoss} captureRef={captureRef} finishMaterialMotionRef={finishMaterialMotionRef} />
       <StudioLighting />
       <CameraRig studio={studio} command={command} reduced={reduced} auto={auto} wheel={wheel} gestures={gestures} onEngaged={onEngaged} />
       <Suspense fallback={null}>
-        <CapModel studio={studio} design={design} ready={onReady} animate={auto} engaged={!visible} reduced={reduced} highlight={highlight} />
+        <CapModel studio={studio} design={design} ready={onReady} animate={auto} engaged={!visible} reduced={reduced} highlight={highlight}
+          finishMaterialMotionRef={captureRef ? finishMaterialMotionRef : undefined} />
       </Suspense>
     </Canvas>
   );

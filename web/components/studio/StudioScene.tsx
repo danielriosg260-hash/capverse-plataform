@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, type ComponentRef } from "react";
+import { useEffect, useMemo, useRef, type ComponentRef, type RefObject } from "react";
 import { OrbitControls } from "@react-three/drei";
 import { useFrame, useLoader, useThree } from "@react-three/fiber";
 import { Color, Group, Mesh, MeshStandardMaterial, Spherical, Vector3 } from "three";
@@ -14,15 +14,18 @@ type Controls = ComponentRef<typeof OrbitControls>;
 const minZoom = .315;
 const maxZoom = .95;
 
-export function CapModel({ studio, design, ready, animate, engaged, reduced, highlight, anchored = false }: {
+export function CapModel({ studio, design, ready, animate, engaged, reduced, highlight, anchored = false, finishMaterialMotionRef }: {
   studio: CapStudio; design: CapStudioDesign & Partial<LabDesign>; ready: () => void;
   animate: boolean; engaged: boolean; reduced: boolean; highlight?: LabPart; anchored?: boolean;
+  finishMaterialMotionRef?: RefObject<(() => void) | null>;
 }) {
   const { scene } = useLoader(GLTFLoader, studio.modelo.src);
   const invalidate = useThree((state) => state.invalidate);
   const group = useRef<Group>(null);
   const phase = useRef(0);
   const startedAt = useRef<number | null>(null);
+  const colorsInitialized = useRef(false);
+  const colorMotion = useRef(new Map<MeshStandardMaterial, { from: Color; to: Color; started: number }>());
   const owned = useMemo(() => {
     const object = scene.clone(true);
     const byName = new Map<string, MeshStandardMaterial>();
@@ -50,14 +53,34 @@ export function CapModel({ studio, design, ready, animate, engaged, reduced, hig
       const material = owned.byName.get(key);
       const original = owned.initial.get(key);
       if (!material || !original) continue;
-      material.color.set(hex);
+      const target = new Color(hex);
+      if (finishMaterialMotionRef && colorsInitialized.current && !reduced && !engaged && !material.color.equals(target)) {
+        colorMotion.current.set(material, { from: material.color.clone(), to: target, started: performance.now() });
+      } else {
+        colorMotion.current.delete(material);
+        material.color.copy(target);
+      }
       const finish = acabados?.[part as LabPart];
       material.roughness = finish ? finishes[finish].roughness : original.roughness;
       material.normalScale.copy(original.normalScale).multiplyScalar(1.35);
       if (finish && material.normalMap) material.normalScale.setScalar(finishes[finish].normal);
     }
     invalidate();
-  }, [colores, acabados, studio, owned, invalidate]);
+    colorsInitialized.current = true;
+  }, [colores, acabados, studio, owned, invalidate, finishMaterialMotionRef, reduced, engaged]);
+
+  useEffect(() => {
+    if (!finishMaterialMotionRef) return;
+    const transitions = colorMotion.current;
+    finishMaterialMotionRef.current = () => {
+      transitions.forEach(({ to }, material) => material.color.copy(to));
+      transitions.clear();
+    };
+    return () => {
+      finishMaterialMotionRef.current = null;
+      transitions.clear();
+    };
+  }, [finishMaterialMotionRef, owned]);
 
   useEffect(() => {
     const name = highlight && studio.materiales[highlight]?.nombre;
@@ -78,6 +101,12 @@ export function CapModel({ studio, design, ready, animate, engaged, reduced, hig
   }, [owned, ready, invalidate]);
 
   useFrame((state, dt) => {
+    colorMotion.current.forEach(({ from, to, started }, material) => {
+      const progress = Math.min(1, (performance.now() - started) / 210);
+      material.color.lerpColors(from, to, 1 - (1 - progress) ** 3);
+      if (progress === 1) colorMotion.current.delete(material);
+    });
+    if (colorMotion.current.size) state.invalidate();
     const object = group.current;
     if (!object) return;
     startedAt.current ??= performance.now();
