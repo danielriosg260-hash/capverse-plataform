@@ -4,10 +4,16 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { caps } from "@/data/caps";
 import { validDesign } from "@/components/customizer/design";
-import { listDesigns, putDesign } from "@/components/customizer/storage";
+import { listDesigns, putDesignIfNewer } from "@/components/customizer/storage";
 import { cloud, cloudEnabled, useAccount } from "./supabase";
 import { syncPreferences } from "./preferences";
 import { formatPrice } from "@/data/catalogo";
+
+function stableDocument(value: unknown): string {
+  if (Array.isArray(value)) return "[" + value.map(stableDocument).join(",") + "]";
+  if (value && typeof value === "object") return "{" + Object.entries(value).filter(([, v]) => v !== undefined).sort(([a], [b]) => a.localeCompare(b)).map(([k,v]) => JSON.stringify(k) + ":" + stableDocument(v)).join(",") + "}";
+  return JSON.stringify(value) ?? "null";
+}
 
 type Order = {
   id: string; created_at: string; total_cop: number;
@@ -54,7 +60,11 @@ export function Account() {
     setBusy(true);
     setStatus("");
     try { setStatus(await work()); }
-    catch { setStatus("La operación no se completó. Comprueba la conexión y vuelve a intentarlo."); }
+    catch (error) {
+      setStatus(error && typeof error === "object" && "code" in error && error.code === "40001"
+        ? "Otro dispositivo modific\u00f3 este dise\u00f1o. Duplica tu dise\u00f1o local antes de recuperar la copia remota."
+        : "La operaci\u00f3n no se complet\u00f3. Comprueba la conexi\u00f3n y vuelve a intentarlo.");
+    }
     finally { setBusy(false); }
   }
 
@@ -86,20 +96,24 @@ export function Account() {
   async function sync(restore: boolean) {
     if (!user) return "Inicia sesión.";
     const local = await listDesigns();
-    const { data, error } = await cloud().from("capverse_designs").select("document");
+    const { data, error } = await cloud().from("capverse_designs").select("document, revision");
     if (error) throw error;
     const remote = (data ?? []).map((row) => row.document).filter((item) =>
       caps.some((cap) => cap.studio && validDesign(item, cap.id, cap.studio.modelo.version)));
     if (restore) {
       const byId = new Map(local.map((item) => [item.id, item]));
       const incoming = remote.filter((item) => !byId.has(item.id) || Date.parse(item.updated) > Date.parse(byId.get(item.id)!.updated));
-      for (const item of incoming) await putDesign(item);
-      return `${incoming.length} diseño(s) recuperados en este navegador.`;
+      let recovered = 0;
+      for (const item of incoming) if (await putDesignIfNewer(item)) recovered++;
+      return `${recovered} diseño(s) recuperados en este navegador.`;
     }
     const byId = new Map(remote.map((item) => [item.id, item]));
+    if (local.some(item => { const saved = byId.get(item.id); return saved && item.updated === saved.updated && stableDocument(item) !== stableDocument(saved); })) {
+      throw { code: "40001" };
+    }
     const changed = local.filter((item) => !byId.has(item.id) || Date.parse(item.updated) >= Date.parse(byId.get(item.id).updated));
     for (const item of changed) {
-      const { error: syncError } = await cloud().rpc("capverse_save_design", { design: item });
+      const { error: syncError } = await cloud().rpc("capverse_save_design_versioned", { design: item, expected_revision: (data ?? []).find(row => row.document?.id === item.id)?.revision ?? 0 });
       if (syncError) throw syncError;
     }
     return `${changed.length} diseño(s) respaldados en tu cuenta.`;
@@ -129,7 +143,7 @@ export function Account() {
       <label className="catalog-field">Correo electrónico<input type="email" name="email" autoComplete="email" required /></label>
       <label className="catalog-field">Contraseña<input type="password" name="password" minLength={8} autoComplete={register ? "new-password" : "current-password"} required /></label>
       <div className="lab-actions">
-        <button name="action" value="recover" disabled={busy} formNoValidate>Recuperar contrase?a</button>
+        <button name="action" value="recover" disabled={busy} formNoValidate>Recuperar contraseña</button>
         <button className="action action--primary" disabled={busy}>{register ? "Registrarme" : "Entrar"}</button>
         <button type="button" disabled={busy} onClick={() => { setRegister(!register); setStatus(""); }}>{register ? "Ya tengo cuenta" : "Crear una cuenta"}</button>
       </div>
@@ -149,7 +163,7 @@ export function Account() {
           <label>Nombre de perfil<input name="displayName" defaultValue={profile?.owner === user.id ? profile.name : ""} maxLength={80} required autoComplete="nickname" /></label>
           <button disabled={busy}>Guardar nombre</button>
         </form>
-        <p>Respalda o recupera tus diseños. Al recuperar se conserva la versión más reciente de cada diseño.</p>
+        <p>Respalda o recupera tus diseños. Se conserva la versión más reciente. Favoritos y carrito se combinan al solicitarlo; las eliminaciones son locales.</p>
         <div className="lab-actions">
           <button disabled={busy} onClick={() => void perform(() => syncPreferences(user.id, false))}>Respaldar favoritos y carrito</button>
           <button disabled={busy} onClick={() => void perform(() => syncPreferences(user.id, true))}>Recuperar favoritos y carrito</button>

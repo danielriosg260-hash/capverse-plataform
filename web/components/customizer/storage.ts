@@ -38,3 +38,25 @@ export function download(blob: Blob, name: string) {
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
+
+// Compare inside the same IndexedDB transaction; a local save during a cloud read must survive recovery.
+export async function putDesignIfNewer(design: LabDesign): Promise<boolean> {
+  const db = await openDatabase();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(store, "readwrite");
+      const object = tx.objectStore(store);
+      let replaced = false;
+      const request = object.get(design.id);
+      request.onsuccess = () => {
+        const local = request.result as LabDesign | undefined;
+        if (!local || Date.parse(local.updated) < Date.parse(design.updated)) {
+          object.put(design); replaced = true;
+        }
+      };
+      tx.oncomplete = () => resolve(replaced);
+      tx.onabort = () => reject(tx.error ?? new Error("Almacenamiento interrumpido"));
+      tx.onerror = () => reject(tx.error);
+    });
+  } finally { db.close(); }
+}
