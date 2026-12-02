@@ -24,3 +24,4 @@
 - Identify preset swatches by the cap part, since several parts can share the same hex value.
 
 - Start welcome timelines only after at least one image has decoded, and keep a visible fallback for slow or unavailable images.
+- When Next hides a WebGL route with Activity, give its restored canvas a new identity so asynchronous R3F teardown cannot dispose the active renderer.

@@ -62,6 +62,30 @@ try {
   await evaluate('document.querySelector("[data-welcome-skip]").click()');
   await until('!document.querySelector("dialog[open]") && !!document.querySelector("main h1")', "Skip must return to Home");
 
+  async function seekFlight(progress) {
+    await evaluate(`(() => {
+      const scene = document.querySelector(".identity-campaign").getBoundingClientRect();
+      window.scrollTo({ top: scrollY + scene.top - innerHeight + scene.height * ${progress}, behavior: "instant" });
+    })()`);
+  }
+  const flight = `(() => {
+    const stage = document.querySelector(".identity-flight-stage");
+    const box = stage.getBoundingClientRect();
+    return [...stage.querySelectorAll("[data-flight]")].map(cap => {
+      const frame = cap.getBoundingClientRect();
+      return { x: (frame.left + frame.right) / 2 - box.left, width: box.width, decoded: cap.querySelector("img").naturalWidth > 0 };
+    });
+  })()`;
+  await seekFlight(.48);
+  await until(`document.querySelector('[data-flight-active="true"]') &&
+    (${flight}).every(cap => cap.decoded && cap.x > 0 && cap.x < cap.width)`, "Three decoded caps should cross the mobile stage");
+  const middle = await evaluate(flight);
+  await seekFlight(.99);
+  await until(`(${flight}).every(cap => cap.x > cap.width)`, "Caps should exit to the right");
+  await seekFlight(.48);
+  const midpoint = JSON.stringify(middle.map(({ x }) => x));
+  await until(`(${flight}).every((cap, i) => Math.abs(cap.x - ${midpoint}[i]) < 5)`, "Reversing scroll should restore the caps' positions");
+
   await command("Network.setBlockedURLs", { urls: ["*coverflow*"] });
   await command("Page.reload", { ignoreCache: true });
   await until(`(() => {
@@ -78,7 +102,7 @@ try {
   assert.equal(await evaluate('!!document.querySelector("header a[href=\'/colecciones\']")'), false);
   await evaluate('document.querySelectorAll("#colecciones-catalogo a")[1].click()');
   await until('new URLSearchParams(location.search).has("coleccion") && document.querySelectorAll(".catalog-card").length > 0', "Collection filter should show products");
-  console.log("Verified visible mobile ribbon, skip, image failure fallback, redirect and collection filter.");
+  console.log("Verified mobile ribbon, flight and reversal, image failure fallback, redirect and collection filter.");
 } finally {
   socket.close();
   await fetch(new URL("/json/close/" + target.id, debug));
