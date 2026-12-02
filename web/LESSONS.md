@@ -1,0 +1,23 @@
+# Lessons Learned
+- React Hooks: Never return early before useState/useEffect/useMemo.
+- Next.js 15/16: Always `await params` and `await searchParams`.
+- Windows Configs: Always write JSON/TOML in UTF-8 without BOM.
+- Keep editorial entry and catalog links in the initial render so timed effects cannot block navigation.
+- Use the individual CSS translate property for entrance animations on layers whose transform is driven by Motion.
+- When a touch drag transfers pointer capture from a child, handle lostpointercapture only on the element that owns the gesture.
+- App Router can retain hidden pages after client navigation; a shared skip link must focus the visible main landmark.
+- Key uncontrolled GET forms by their applied query so client navigation resets checked values when filters are removed.
+- Remove WebGL context-loss listeners on canvas unmount so a disposed renderer cannot invalidate a successful retry.
+- Keep glTF UV orientation on dynamic CanvasTextures using flipY=false. Compensate the front panels' UV aspect before laying out graphics.
+- Use a single es-CO/COP Intl formatter for every public product price.
+- With Next.js 16 Cache Components, dynamic route params belong inside a Suspense boundary; `dynamicParams=false` is incompatible and must not be used.
+- Public product imagery should use the editorial WebP/PNG variants; provisional abstract SVGs remain historical only.
+- Generated variants must stay as static assets. Do not apply global color filters to live product images.
+- Classify locally generated recolors as provisional variants and never imply that they are definitive commercial renders.
+- Framer motion hooks that depend on browser preferences need an SSR-safe external-store wrapper to avoid reduced-motion hydration mismatches.
+- Use the product and Custom Lab static slug lists with `dynamicParams = false` when unknown slugs must return HTTP 404. Keep Cache Components disabled for this route configuration.
+- Capture saved thumbnails with a separate overview camera, then redraw the live camera. PNG export should keep the user's current framing.
+- Reserve stock and persist the confirmed order in one database transaction. Lock inventory by SKU order and store request IDs per buyer for safe retries.
+- Keep the avatar and studio on the same CapModel so finishes, colors and graphics render from the same document.
+- Keep the welcome layer's CSS names prefixed. The Tailwind/Turbopack pipeline can emit unscoped CSS from a module alongside class names mapped by Next, and shared names such as `wordmark` can affect the underlying page.
+- Gate the welcome layer from a document-parser script and use a fail-open deadline that is independent of React hydration.

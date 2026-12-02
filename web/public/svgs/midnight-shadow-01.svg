@@ -1,0 +1,11 @@
+<svg width="400" height="500" viewBox="0 0 400 500" xmlns="http://www.w3.org/2000/svg">
+  <rect width="400" height="500" fill="#050505"/>
+  <path d="M0 0 L400 0 L400 50 L150 50 L150 450 L250 450 L250 50 L400 50 L400 500 Z" fill="#0F0F0F"/>
+  <path d="M50 100 L350 100 L350 200 L50 200 Z" fill="#1A1A1A"/>
+  <g opacity="0.8">
+    <path d="M80 150 Q200 250 320 150" stroke="#0F0F0F" stroke-width="1" fill="none"/>
+    <path d="M80 250 Q200 350 320 250" stroke="#0F0F0F" stroke-width="1" fill="none"/>
+  </g>
+  <circle cx="200" cy="300" r="50" fill="#050505"/>
+  <text x="200" y="480" text-anchor="middle" font-family="Georgia, serif" font-size="20" fill="#888888">Midnight Shadow</text>
+</svg>

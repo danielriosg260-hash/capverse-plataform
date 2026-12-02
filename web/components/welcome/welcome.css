@@ -1,0 +1,129 @@
+html:has([data-capverse-welcome][data-active]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.capverse-entry-layer {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  width: 100vw;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  isolation: isolate;
+  color: #f1f3ed;
+  background: #07090d;
+}
+
+.capverse-entry-gate[data-active] .capverse-entry-layer {
+  display: block;
+  animation: capverse-entry-reveal 4.55s cubic-bezier(.3, .05, .25, 1) both;
+}
+
+.capverse-entry-layer::backdrop { background: transparent; }
+
+.capverse-entry-light,
+.capverse-entry-ribbon {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.capverse-entry-light {
+  background:
+    radial-gradient(ellipse at 52% 47%, #67744978, transparent 38%),
+    linear-gradient(153deg, #46557945, transparent 32%, #809d412e 66%, transparent 92%),
+    radial-gradient(ellipse at 75% 76%, #222d45, #07090d 64%);
+  animation: capverse-entry-sweep 3.7s ease-in-out both;
+}
+.capverse-entry-ribbon {
+  perspective: 900px;
+  perspective-origin: 52% 48%;
+}
+.capverse-entry-tile {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(15rem, 32vw, 34rem);
+  aspect-ratio: 1.52;
+  transform: translate3d(-150vw, 0, 0);
+  overflow: hidden;
+  backface-visibility: hidden;
+  background: linear-gradient(145deg, #526079, #141725 65%);
+  border: 1px solid #dbe6f38c;
+  border-radius: .45rem;
+  box-shadow: 0 25px 48px #000a, inset 0 0 1px #f2f7ff;
+}
+.capverse-entry-tile img {
+  object-fit: cover;
+  object-position: center 49%;
+}
+.capverse-entry-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(118deg, #eff5ffe6 0%, transparent 22%, transparent 70%, #b7db752f);
+  mix-blend-mode: soft-light;
+}
+.capverse-entry-brand {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: clamp(.4rem, 2vw, 1.05rem);
+  pointer-events: none;
+  opacity: 0;
+  animation: capverse-entry-wordmark 4.55s cubic-bezier(.18, .66, .3, 1) both;
+  text-align: center;
+}
+.capverse-entry-wordmark {
+  font: 900 clamp(2.75rem, 13vw, 12rem)/.88 var(--font-editorial, "Arial Black", sans-serif);
+  letter-spacing: -.085em;
+  text-shadow: 0 0 1.6em #d7f8743a;
+}
+.capverse-entry-wordmark span { color: #d7f874; }
+.capverse-entry-slogan {
+  color: #dde3d8;
+  font: 750 clamp(.65rem, 1.6vw, 1.1rem)/1.5 var(--font-detail, monospace);
+  letter-spacing: .44em;
+  padding-left: .44em;
+}
+.capverse-entry-skip {
+  position: absolute;
+  z-index: 1;
+  top: max(1rem, env(safe-area-inset-top));
+  right: max(1rem, env(safe-area-inset-right));
+  min-height: 2.75rem;
+  padding: .45rem .95rem;
+  border: 1px solid #f5f5f55c;
+  border-radius: 999px;
+  color: #f1f3ed;
+  background-color: #090b10d9;
+  font-size: .78rem;
+  cursor: pointer;
+}
+.capverse-entry-skip:focus-visible { outline: 2px solid #d7f874; outline-offset: 3px; }
+
+@keyframes capverse-entry-sweep {
+  0% { transform: translate(-14%, -6%) scale(1.25); opacity: .45; }
+  48% { transform: translate(7%, 5%) scale(1.42); opacity: 1; }
+  100% { transform: translate(0, 0) scale(1.25); opacity: .76; }
+}
+@keyframes capverse-entry-wordmark {
+  0%, 71% { opacity: 0; transform: scale(1.17); filter: blur(13px); }
+  83%, 100% { opacity: 1; transform: scale(1); filter: blur(0); }
+}
+@keyframes capverse-entry-reveal {
+  0%, 87% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (max-width: 680px) {
+  .capverse-entry-tile { width: clamp(10rem, 58vw, 17rem); aspect-ratio: 1.24; }
+  .capverse-entry-ribbon { perspective: 720px; }
+}

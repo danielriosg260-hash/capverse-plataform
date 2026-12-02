@@ -1,0 +1,117 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { caps } from "@/data/caps";
+import { validDesign } from "@/components/customizer/design";
+import { listDesigns, putDesign } from "@/components/customizer/storage";
+import { cloud, cloudEnabled, useAccount } from "./supabase";
+import { formatPrice } from "@/data/catalogo";
+
+type Order = {
+  id: string; created_at: string; total_cop: number;
+  items: { sku: string; name: string; quantity: number; unit_price_cop: number }[];
+};
+
+export function Account() {
+  const user = useAccount();
+  const [orders, setOrders] = useState<{ owner: string; rows: Order[]; failed: boolean }>();
+  const [register, setRegister] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const owner = user?.id;
+
+  useEffect(() => {
+    if (!owner) return;
+    let active = true;
+    void cloud().from("capverse_orders").select("id, created_at, total_cop, items").order("created_at", { ascending: false })
+      .limit(50).then(({ data, error }) => {
+        if (active) setOrders({ owner, rows: data ?? [], failed: Boolean(error) });
+      });
+    return () => { active = false; };
+  }, [owner]);
+
+  async function perform(work: () => Promise<string>) {
+    setBusy(true);
+    setStatus("");
+    try { setStatus(await work()); }
+    catch { setStatus("La operación no se completó. Comprueba la conexión y vuelve a intentarlo."); }
+    finally { setBusy(false); }
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const email = String(form.get("email")).trim();
+    const password = String(form.get("password"));
+    void perform(async () => {
+      const result = register
+        ? await cloud().auth.signUp({ email, password, options: { emailRedirectTo: location.origin + "/cuenta" } })
+        : await cloud().auth.signInWithPassword({ email, password });
+      if (result.error) return register ? "No se pudo registrar la cuenta." : "No se pudo iniciar sesión con esos datos.";
+      return register && !result.data.session ? "Revisa tu correo para confirmar la cuenta." : "Sesión iniciada.";
+    });
+  }
+
+  async function sync(restore: boolean) {
+    if (!user) return "Inicia sesión.";
+    const local = await listDesigns();
+    const { data, error } = await cloud().from("capverse_designs").select("document");
+    if (error) throw error;
+    const remote = (data ?? []).map((row) => row.document).filter((item) =>
+      caps.some((cap) => cap.studio && validDesign(item, cap.id, cap.studio.modelo.version)));
+    if (restore) {
+      const byId = new Map(local.map((item) => [item.id, item]));
+      const incoming = remote.filter((item) => !byId.has(item.id) || Date.parse(item.updated) > Date.parse(byId.get(item.id)!.updated));
+      for (const item of incoming) await putDesign(item);
+      return `${incoming.length} diseño(s) recuperados en este navegador.`;
+    }
+    const byId = new Map(remote.map((item) => [item.id, item]));
+    const changed = local.filter((item) => !byId.has(item.id) || Date.parse(item.updated) >= Date.parse(byId.get(item.id).updated));
+    for (const item of changed) {
+      const { error: syncError } = await cloud().rpc("capverse_save_design", { design: item });
+      if (syncError) throw syncError;
+    }
+    return `${changed.length} diseño(s) respaldados en tu cuenta.`;
+  }
+
+  if (!cloudEnabled) return <div className="catalog-empty glass"><h2>Cuenta sin activar.</h2>
+    <p>Configura Supabase para iniciar sesión, respaldar diseños y consultar pedidos. Puedes seguir usando el catálogo y el Custom Lab localmente.</p>
+    <Link href="/mis-disenos">Abrir Mis diseños ↗</Link></div>;
+
+  return <>
+    <p className="lab-status" role="status">{status}</p>
+    {!user ? <form className="glass lab-panel commerce-panel account-panel" onSubmit={submit}>
+      <h2>{register ? "Crear cuenta" : "Iniciar sesión"}</h2>
+      <label className="catalog-field">Correo electrónico<input type="email" name="email" autoComplete="email" required /></label>
+      <label className="catalog-field">Contraseña<input type="password" name="password" minLength={6} autoComplete={register ? "new-password" : "current-password"} required /></label>
+      <div className="lab-actions">
+        <button className="action action--primary" disabled={busy}>{register ? "Registrarme" : "Entrar"}</button>
+        <button type="button" disabled={busy} onClick={() => { setRegister(!register); setStatus(""); }}>{register ? "Ya tengo cuenta" : "Crear una cuenta"}</button>
+      </div>
+    </form> : <>
+      <div className="glass lab-panel commerce-panel account-panel">
+        <h2>{user.email ?? "Mi cuenta CAPVERSE"}</h2>
+        <p>Respalda o recupera tus diseños. Al recuperar se conserva la versión más reciente de cada diseño.</p>
+        <div className="lab-actions">
+          <button disabled={busy} onClick={() => void perform(() => sync(false))}>Respaldar diseños</button>
+          <button disabled={busy} onClick={() => void perform(() => sync(true))}>Recuperar diseños</button>
+          <button disabled={busy} onClick={() => void perform(async () => {
+            const { error } = await cloud().auth.signOut();
+            if (error) throw error;
+            return "Sesión cerrada.";
+          })}>Cerrar sesión</button>
+        </div>
+      </div>
+      <section aria-labelledby="orders-heading" className="commerce-panel account-orders">
+        <h2 id="orders-heading">Mis pedidos</h2>
+        {!orders || orders.owner !== owner ? <p role="status">Cargando pedidos…</p> : orders.failed ? <p role="status">No se pudieron consultar los pedidos.</p>
+          : orders.rows.length ? <ul className="cart-list">{orders.rows.map((order) => <li className="lab-panel glass" key={order.id}>
+            <h3>Pedido {order.id.slice(0, 8)} · {formatPrice(order.total_cop)}</h3>
+            <time dateTime={order.created_at}>{new Date(order.created_at).toLocaleDateString("es-CO")}</time>
+            <ul>{order.items.map((item) => <li key={item.sku}>{item.quantity} × {item.name} · {formatPrice(item.unit_price_cop)} por unidad</li>)}</ul>
+          </li>)}</ul> : <p>Aún no tienes pedidos.</p>}
+      </section>
+    </>}
+  </>;
+}

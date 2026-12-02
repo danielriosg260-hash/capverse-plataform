@@ -1,0 +1,16 @@
+import type { Metadata } from "next";
+import { SiteNavigation } from "@/components/SiteNavigation";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "CAPVERSE — Beyond the Cap",
+  description: "Explora la selección editorial de gorras CAPVERSE.",
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html lang="es-CO" data-scroll-behavior="smooth">
+      <body><SiteNavigation />{children}</body>
+    </html>
+  );
+}

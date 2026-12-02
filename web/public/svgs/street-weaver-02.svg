@@ -1,0 +1,15 @@
+<svg width="400" height="500" viewBox="0 0 400 500" xmlns="http://www.w3.org/2000/svg">
+  <rect width="400" height="500" fill="#0A0A0A"/>
+  <g fill="#151515">
+    <path d="M0 0 L400 0 L400 500 L0 500 Z"/>
+    <path d="M0 250 L400 250"/>
+    <path d="M100 50 L100 450"/>
+    <path d="M200 50 L200 450"/>
+    <path d="M300 50 L300 450"/>
+  </g>
+  <g fill="#202020">
+    <path d="M50 150 L350 150 L350 350 L50 350 Z"/>
+    <path d="M50 250 L350 250 L350 450 L50 450 Z"/>
+  </g>
+  <text x="200" y="480" text-anchor="middle" font-family="Georgia, serif" font-size="20" fill="#888888">Street Weaver</text>
+</svg>

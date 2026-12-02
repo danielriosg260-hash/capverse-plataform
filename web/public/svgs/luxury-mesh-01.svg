@@ -1,0 +1,14 @@
+<svg width="400" height="500" viewBox="0 0 400 500" xmlns="http://www.w3.org/2000/svg">
+  <rect width="400" height="500" fill="#050505"/>
+  <path d="M0 0 L400 0 L400 100 L0 100 Z" fill="#151515"/>
+  <path d="M0 400 L400 400 L400 500 L0 500 Z" fill="#252525"/>
+  <g fill="#A0A0A0">
+    <path d="M50 150 L350 150 L350 200 L50 200 Z"/>
+    <path d="M50 250 L350 250 L350 300 L50 300 Z"/>
+    <path d="M50 350 L350 350 L350 400 L50 400 Z"/>
+  </g>
+  <path d="M100 50 L100 450" stroke="#A0A0A0" stroke-width="1" stroke-dasharray="5 5"/>
+  <path d="M200 50 L200 450" stroke="#A0A0A0" stroke-width="1" stroke-dasharray="5 5"/>
+  <path d="M300 50 L300 450" stroke="#A0A0A0" stroke-width="1" stroke-dasharray="5 5"/>
+  <text x="200" y="480" text-anchor="middle" font-family="Georgia, serif" font-size="20" fill="#888888">Luxury Mesh Pro</text>
+</svg>

@@ -1,0 +1,12 @@
+<svg width="400" height="500" viewBox="0 0 400 500" xmlns="http://www.w3.org/2000/svg">
+  <rect width="400" height="500" fill="#050505"/>
+  <g fill="#101010">
+    <path d="M0 0 L400 0 L400 500 L0 500 Z"/>
+    <path d="M0 200 L400 200"/>
+    <path d="M100 50 L100 450"/>
+    <path d="M200 50 L200 450"/>
+    <path d="M300 50 L300 450"/>
+  </g>
+  <ellipse cx="200" cy="300" rx="80" ry="60" fill="#080808"/>
+  <text x="200" y="480" text-anchor="middle" font-family="Georgia, serif" font-size="20" fill="#888888">Obsidian Elite</text>
+</svg>
