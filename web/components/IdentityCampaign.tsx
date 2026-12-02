@@ -19,8 +19,10 @@ function FloatingCap({ flight, progress, pointer, active }: {
   active: boolean;
 }) {
   const { image, start, end, height, tilt, depth } = flight;
-  const x = useTransform(progress, [start, end], ["-82vw", "82vw"]);
-  const y = useTransform(progress, [start, (start + end) / 2, end], [height + 30, height - 32, height + 9]);
+  const span = end - start;
+  const x = useTransform(progress, [start, start + span * .2, start + span * .5, start + span * .8, end],
+    ["-82vw", "-30vw", "0vw", "30vw", "82vw"]);
+  const y = useTransform(progress, [start, (start + end) / 2, end], [height + 24, height - 28, height + 12]);
   const scale = useTransform(progress, [start, (start + end) / 2, end], [depth * .73, depth, depth * .82]);
   const rotate = useTransform(progress, [start, end], [tilt - 8, tilt + 9]);
   const parallax = useTransform(pointer, [-1, 1], [-12 * depth, 12 * depth]);
@@ -30,7 +32,7 @@ function FloatingCap({ flight, progress, pointer, active }: {
       style={active ? { x, y, scale, rotate } : undefined}>
       <motion.div className="identity-flight-parallax" style={active ? { x: parallax } : undefined}>
         <div className="identity-flight-drift">
-          <Image src={`/editorial/coverflow/${image}.webp`} alt="" fill sizes="(max-width: 680px) 63vw, 32vw" />
+          <Image src={`/editorial/coverflow/${image}.webp`} alt="" fill sizes="(max-width: 680px) 44vw, 27vw" />
         </div>
       </motion.div>
     </motion.div>
@@ -67,7 +69,7 @@ export function IdentityCampaign() {
         <h2 id="identity-title">La ciudad es<br /><span>tu pasarela.</span></h2>
         <p>Coronas estructuradas, perfiles bajos y viseras curvas. Encuentra la silueta que va contigo.</p>
         <div className="identity-actions">
-          <Link className="action action--primary" href="/personalizar/urban-cap-classic">Personalizar mi gorra <span aria-hidden="true">?</span></Link>
+          <Link className="action action--primary" href="/personalizar/urban-cap-classic">Personalizar mi gorra <span aria-hidden="true">↗</span></Link>
         </div>
       </div>
     </section>

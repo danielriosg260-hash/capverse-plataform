@@ -130,50 +130,70 @@ html:has([data-capverse-welcome][data-active]) .cinematic-stage .hero-dust { ani
 @keyframes capverse-panel { from { opacity: .72; translate: 4px 0; } to { opacity: 1; translate: 0; } }
 @media (prefers-reduced-motion: reduce) { .studio-loading-track::before { animation: none; } }
 
-/* Identity campaign uses the originals' alpha, with separate travel, pointer and drift layers. */
+/* Travel, pointer parallax and levitation each own a transform layer. */
 .identity-flight-stage {
   position: relative;
   isolation: isolate;
   overflow: clip;
   inline-size: 100%;
-  block-size: clamp(18rem, 36vw, 32rem);
-  background: radial-gradient(ellipse at 50% 55%, #1c222a 0%, transparent 72%);
+  block-size: clamp(24rem, 43vw, 38rem);
+  background:
+    radial-gradient(ellipse at 68% 42%, #7d98431f, transparent 48%),
+    radial-gradient(ellipse at 29% 57%, #6474862b, transparent 47%),
+    radial-gradient(ellipse 46% 36% at 50% 57%, #20283399, transparent 100%);
 }
-.identity-flight-stage .identity-ring { top: 5%; }
-.identity-flight-stage .identity-ring--inner { top: 15%; }
+.identity-flight-stage::before, .identity-flight-stage::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  border-radius: 50%;
+  filter: blur(32px);
+}
+.identity-flight-stage::before {
+  width: 65%; height: 44%; left: 3%; top: 25%;
+  background: linear-gradient(140deg, #c2d8ea12, #dbf88a0d, transparent);
+  transform: rotate(-22deg);
+  box-shadow: inset 0 16px 60px #d6e2f40c;
+}
+.identity-flight-stage::after {
+  width: 49%; height: 27%; right: 5%; top: 30%;
+  background: radial-gradient(ellipse, #b8d66d24, transparent 72%);
+}
+.identity-flight-stage .identity-atmosphere { inset: 8% 0; z-index: -2; }
+.identity-flight-stage .identity-ring { display: none; }
 .identity-flight {
   position: absolute;
   inset-inline-start: 50%;
-  inset-block-start: 49%;
-  width: clamp(13rem, 32vw, 29rem);
-  aspect-ratio: 1.38;
+  inset-block-start: 50%;
+  width: clamp(12rem, 27vw, 25rem);
+  aspect-ratio: 1;
   translate: -50% -50%;
   pointer-events: none;
+  background: none;
+  border: 0;
+  box-shadow: none;
 }
 .identity-flight--urban-003 { z-index: 2; }
 .identity-flight--urban-006 { z-index: 1; }
 .identity-flight--urban-004 { z-index: 3; }
-.identity-flight-parallax, .identity-flight-drift { position: absolute; inset: 0; }
+.identity-flight-parallax, .identity-flight-drift { position: absolute; inset: 0; background: none; border: 0; box-shadow: none; }
 .identity-flight-drift {
-  filter: drop-shadow(0 22px 24px #0009);
-  animation: identity-levitate 5.2s ease-in-out infinite alternate paused;
+  animation: identity-levitate 4.8s ease-in-out infinite alternate paused;
 }
-.identity-flight--urban-006 .identity-flight-drift { animation-delay: -2.6s; }
-.identity-flight--urban-004 .identity-flight-drift { animation-delay: -1.3s; }
-.identity-flight-drift img { object-fit: contain; }
+.identity-flight--urban-006 .identity-flight-drift { animation-delay: -2.4s; }
+.identity-flight--urban-004 .identity-flight-drift { animation-delay: -1.2s; }
+.identity-flight-drift img { object-fit: contain; filter: drop-shadow(0 18px 16px #0008); }
 .identity-flight-stage[data-flight-visible="true"] .identity-flight-drift { animation-play-state: running; }
-.identity-flight-stage[data-flight-active="false"] .identity-flight--urban-003 { inset-inline-start: 25%; }
-.identity-flight-stage[data-flight-active="false"] .identity-flight--urban-004 { inset-inline-start: 50%; }
-.identity-flight-stage[data-flight-active="false"] .identity-flight--urban-006 { inset-inline-start: 75%; }
-
-@keyframes identity-levitate { from { transform: translate3d(0,-7px,0); } to { transform: translate3d(0,9px,0); } }
-
+.identity-flight-stage[data-flight-active="false"] .identity-flight--urban-003 { inset-inline-start: 23%; rotate: -9deg; }
+.identity-flight-stage[data-flight-active="false"] .identity-flight--urban-004 { inset-inline-start: 52%; rotate: 6deg; }
+.identity-flight-stage[data-flight-active="false"] .identity-flight--urban-006 { inset-inline-start: 78%; rotate: -4deg; }
+@keyframes identity-levitate { from { transform: translate3d(0,-12px,0) rotate(-1.5deg); } to { transform: translate3d(0,12px,0) rotate(1.5deg); } }
 @media (max-width: 680px) {
-  .identity-flight-stage { block-size: clamp(15rem, 65vw, 22rem); }
-  .identity-flight { width: min(63vw, 17rem); }
-  .identity-flight-stage[data-flight-active="false"] .identity-flight { width: min(43vw, 13rem); }
-  .identity-flight-stage .identity-ring--outer { left: -12%; }
-  .identity-flight-stage .identity-ring--inner { left: 14%; }
+  .identity-flight-stage { block-size: clamp(21rem, 85vw, 29rem); }
+  .identity-flight { width: min(44vw, 15rem); }
+  .identity-flight-stage[data-flight-active="false"] .identity-flight { width: min(37vw, 12rem); }
+  .identity-flight-stage::before { filter: blur(22px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .identity-flight, .identity-flight-parallax { transform: none !important; }

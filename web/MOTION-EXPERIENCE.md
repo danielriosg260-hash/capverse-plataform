@@ -38,3 +38,9 @@ La misma regresión automatizada aprobó en desarrollo en 3191. En producción (
 ## Actualización del alcance
 
 Se retiró el Comparador después de esta validación. La ruta anterior redirige a Catálogo con HTTP 308 y la aplicación elimina únicamente la clave local histórica de comparación. Las menciones anteriores registran las pruebas de esa fase.
+
+## Correccion puntual del vuelo ? 2026-12-02
+
+Se amplio la zona segura y se redujeron las siluetas; el recorrido conserva entrada izquierda, salida derecha y scroll reversible. Las capas independientes mantienen parallax y levitacion. Se retiraron los anillos visibles y los fondos, bordes y sombras de contenedor; la sombra sigue el alfa de cada foto. Luz lima difusa y volumen ambiental sustituyen el fondo anterior. Sin cambios en bienvenida, portada, GLB ni dependencias.
+
+Validacion: Edge local a 320, 390, 768, 1024 y 1440 px; encuadre central completo, sin desbordamiento horizontal, recursos decodificados y sin errores de consola o red. Regresion existente de salida y reversion, fallback de imagenes y movimiento reducido. Capturas antes/despues y video en CreatorTemp, prefijo capverse-floating. No se verificaron Safari ni dispositivos fisicos.
