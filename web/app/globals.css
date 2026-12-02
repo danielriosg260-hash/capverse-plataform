@@ -1018,3 +1018,5 @@ a, summary { -webkit-tap-highlight-color: transparent; }
   .navigation-links { justify-content: center; width: 100%; gap: 0; flex-wrap: wrap; }
   .navigation-links a { font-size: .75rem; padding-inline: clamp(.3rem, 1.5vw, .65rem); }
 }
+
+.catalog-collections { flex-wrap: wrap; margin-block-end: var(--space-md); scroll-margin-top: 9rem; }

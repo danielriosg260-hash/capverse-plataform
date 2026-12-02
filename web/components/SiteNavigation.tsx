@@ -23,7 +23,6 @@ export function SiteNavigation() {
           <Link className="wordmark" href="/" aria-label="CAPVERSE, inicio">CAPVERSE<span>.</span></Link>
           <div className="navigation-links">
             <Link href="/catalogo" aria-current={path === "/catalogo" ? "page" : path.startsWith("/producto/") ? "location" : undefined}>Catálogo</Link>
-            <Link href="/colecciones" aria-current={path === "/colecciones" ? "page" : undefined}>Colecciones</Link>
             <Link href="/favoritos" aria-current={path === "/favoritos" ? "page" : undefined}>
               Favoritos <span className="favorite-count" aria-label={`${count} guardados`}>{count}</span>
             </Link>

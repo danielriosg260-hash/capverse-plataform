@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ProductCards } from "@/components/catalogo/ProductCards";
-import { catalogPath, colorName, facets, readCatalogQuery, sorts, type CatalogQuery } from "@/data/catalogo";
+import { catalogPath, collections, colorName, facets, readCatalogQuery, sorts, type CatalogQuery } from "@/data/catalogo";
 
 export const metadata: Metadata = {
   title: "Catálogo editorial | CAPVERSE",
@@ -13,9 +13,23 @@ async function CatalogResults({ searchParams }: { searchParams: Promise<CatalogQ
   const { q, sort, view, selected, results, params } = readCatalogQuery(await searchParams);
   const active = facets.flatMap(({ key, label }) => (selected.get(key) ?? []).map((value) => ({ key, label, value })));
   const filtersCount = active.length;
+  const activeCollections = selected.get("coleccion") ?? [];
 
   return (
     <>
+      <nav id="colecciones-catalogo" className="catalog-view catalog-collections" aria-label="Filtrar por colección">
+        {[null, ...collections].map((collection) => {
+          const next = new URLSearchParams(params);
+          next.delete("coleccion");
+          if (collection) next.set("coleccion", collection);
+          const current = collection
+            ? activeCollections.length === 1 && activeCollections[0] === collection
+            : activeCollections.length === 0;
+          return <Link key={collection ?? ""} href={catalogPath(next)} aria-current={current ? "page" : undefined}>
+            {collection ?? "Todas las colecciones"}
+          </Link>;
+        })}
+      </nav>
       <form key={params.toString()} action="/catalogo" method="get" className="catalog-filters glass" aria-label="Búsqueda y filtros">
         {view !== "editorial" && <input type="hidden" name="vista" value={view} />}
         <div className="catalog-filter-row">
