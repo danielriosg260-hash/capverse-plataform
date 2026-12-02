@@ -45,7 +45,7 @@ export function Avatar({ studio, productId }: { studio: CapStudio; productId: st
         {unavailable ? fallback : activated && design ? <SceneBoundary fallback={fallback}>
           <Scene studio={studio} design={design} backward={backward} pose={pose} motion={motion && !reduced} onReady={markReady} onLoss={markUnavailable} />
           {!ready && <p role="status">Cargando el modelo 3D…</p>}
-        </SceneBoundary> : <Image src={studio.imagenAlternativa} fill sizes="(max-width: 800px) 100vw, 60vw" alt="Vista editorial de Urban Cap Classic" />}
+        </SceneBoundary> : <Image src={studio.imagenAlternativa} fill loading="eager" sizes="(max-width: 800px) 100vw, 60vw" alt="Vista editorial de Urban Cap Classic" />}
       </div>
       <div className="lab-panel glass commerce-panel">
         {!activated && !unavailable && <button className="action action--primary" onClick={() => {

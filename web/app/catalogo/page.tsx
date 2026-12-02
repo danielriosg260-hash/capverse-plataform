@@ -70,7 +70,7 @@ async function CatalogResults({ searchParams }: { searchParams: Promise<CatalogQ
           <Link href="/catalogo">Limpiar todo</Link>
         </div>
       )}
-      {results.length ? <ProductCards products={results} editorial={view === "editorial"} /> : (
+      {results.length ? <ProductCards products={results} editorial={view === "editorial"} eagerCount={2} /> : (
         <div className="catalog-empty glass">
           <h2>Sin resultados</h2>
           <p>Prueba otro término o elimina algún filtro.</p>

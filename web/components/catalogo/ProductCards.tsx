@@ -4,13 +4,13 @@ import type { Cap } from "@/types/cap";
 import { colorName, productImage, productPath, referenceValue } from "@/data/catalogo";
 import { FavoriteButton } from "./favorites";
 
-export function ProductCard({ cap, editorial = false, nested = false }: { cap: Cap; editorial?: boolean; nested?: boolean }) {
+export function ProductCard({ cap, editorial = false, nested = false, eager = false }: { cap: Cap; editorial?: boolean; nested?: boolean; eager?: boolean }) {
   const Heading = nested ? "h3" : "h2";
   return (
     <article className="catalog-card">
       <Link className="catalog-card-link" href={productPath(cap)}>
         <div className="catalog-card-media">
-          <Image src={productImage(cap)} fill alt={`Vista editorial de ${cap.nombre}`}
+          <Image src={productImage(cap)} fill loading={eager ? "eager" : "lazy"} alt={`Vista editorial de ${cap.nombre}`}
             sizes={editorial ? "(max-width: 640px) 100vw, (max-width: 960px) 50vw, 60vw" : "(max-width: 520px) 100vw, (max-width: 960px) 50vw, 33vw"} />
         </div>
         <div className="catalog-card-copy">
@@ -33,12 +33,12 @@ export function ProductCard({ cap, editorial = false, nested = false }: { cap: C
   );
 }
 
-export function ProductCards({ products, editorial = false, nested = false }: { products: Cap[]; editorial?: boolean; nested?: boolean }) {
+export function ProductCards({ products, editorial = false, nested = false, eagerCount = 0 }: { products: Cap[]; editorial?: boolean; nested?: boolean; eagerCount?: number }) {
   return (
     <ul className={`catalog-grid${editorial ? " catalog-grid--editorial" : ""}`} aria-label="Productos">
       {products.map((cap, index) => (
         <li key={cap.id} style={{ animationDelay: `${Math.min(index, 5) * 36}ms` }}>
-          <ProductCard cap={cap} editorial={editorial} nested={nested} />
+          <ProductCard cap={cap} editorial={editorial} nested={nested} eager={index < eagerCount} />
         </li>
       ))}
     </ul>
