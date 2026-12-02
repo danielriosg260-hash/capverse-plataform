@@ -8,6 +8,7 @@ import type { CapStudio } from "@/types/cap";
 import { makeDesign, validDesign, type LabDesign } from "@/components/customizer/design";
 import { listDesigns } from "@/components/customizer/storage";
 import { useCapverseReducedMotion } from "@/components/useReducedMotion";
+import { useCanvasEpoch } from "@/components/studio/useCanvasEpoch";
 
 const Scene = dynamic(() => import("./AvatarScene"), { ssr: false, loading: () => <p role="status">Abriendo probador…</p> });
 class SceneBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
@@ -19,8 +20,10 @@ export function Avatar({ studio, productId }: { studio: CapStudio; productId: st
   const [designs, setDesigns] = useState<LabDesign[]>([]);
   const [selected, setSelected] = useState("");
   const [base, setBase] = useState<LabDesign>();
-  const [ready, setReady] = useState(false);
-  const markReady = useCallback(() => setReady(true), []);
+  const [readyFor, setReadyFor] = useState<number>();
+  const canvasEpoch = useCanvasEpoch();
+  const ready = canvasEpoch === readyFor;
+  const markReady = useCallback(() => setReadyFor(canvasEpoch), [canvasEpoch]);
   const [activated, setActivated] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   const markUnavailable = useCallback(() => setUnavailable(true), []);
@@ -42,7 +45,7 @@ export function Avatar({ studio, productId }: { studio: CapStudio; productId: st
   return <>
     <div className="lab-layout">
       <div className="avatar-viewport glass" data-ready={ready} aria-label="Vista del probador">
-        {unavailable ? fallback : activated && design ? <SceneBoundary fallback={fallback}>
+        {unavailable ? fallback : activated && design ? <SceneBoundary key={canvasEpoch} fallback={fallback}>
           <Scene studio={studio} design={design} backward={backward} pose={pose} motion={motion && !reduced} onReady={markReady} onLoss={markUnavailable} />
           {!ready && <p role="status">Cargando el modelo 3D…</p>}
         </SceneBoundary> : <Image src={studio.imagenAlternativa} fill loading="eager" sizes="(max-width: 800px) 100vw, 60vw" alt="Vista editorial de Urban Cap Classic" />}

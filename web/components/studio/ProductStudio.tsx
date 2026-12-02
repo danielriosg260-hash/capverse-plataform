@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { Component, useCallback, useImperativeHandle, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { useInView } from "framer-motion";
+import { useCanvasEpoch } from "./useCanvasEpoch";
 import type { CapPart, CapStudio, CapStudioDesign, StudioView } from "@/types/cap";
 import { clearStudioModel, StudioCanvas, StudioLoading, type Capture } from "./StudioCanvas";
 import Link from "next/link";
@@ -59,9 +60,12 @@ export default function ProductStudio({ studio, name, customDesign, highlight, a
   const visible = useInView(viewport);
   const reduced = useMediaFlag("(prefers-reduced-motion: reduce)");
   const [supported, setSupported] = useState(hasWebGL);
-  const [ready, setReady] = useState(false);
+  const [readyFor, setReadyFor] = useState<string>();
   const [error, setError] = useState<string>();
   const [retry, setRetry] = useState(0);
+  const epoch = useCanvasEpoch();
+  const canvasKey = `${epoch}:${retry}`;
+  const ready = readyFor === canvasKey;
   const [auto, setAuto] = useState(false);
   const [engaged, setEngaged] = useState(false);
   const [wheel, setWheel] = useState(false);
@@ -76,7 +80,7 @@ export default function ProductStudio({ studio, name, customDesign, highlight, a
   const [part, setPart] = useState<CapPart>("corona");
   const current = studio.materiales[part];
   const activeMotion = auto && visible && !engaged && !reduced;
-  const markReady = useCallback(() => setReady(true), []);
+  const markReady = useCallback(() => setReadyFor(canvasKey), [canvasKey]);
   const markError = useCallback(() => setError("No se pudo cargar el modelo tridimensional."), []);
   const markLoss = useCallback(() => setError("Se perdió la conexión con el motor gráfico."), []);
   const markEngaged = useCallback((value: boolean) => {
@@ -97,7 +101,6 @@ export default function ProductStudio({ studio, name, customDesign, highlight, a
 
   function restart() {
     clearStudioModel(studio.modelo.src);
-    setReady(false);
     setError(undefined);
     setSupported(hasWebGL());
     setRetry((value) => value + 1);
@@ -132,7 +135,7 @@ export default function ProductStudio({ studio, name, customDesign, highlight, a
           fill sizes="(max-width: 800px) 100vw, 58vw" alt={`Imagen editorial conceptual de ${name}`} />}
         {supported && !unavailable && (
           <div className="studio-canvas" data-ready={ready}>
-            <SceneBoundary key={retry} onError={markError}>
+            <SceneBoundary key={canvasKey} onError={markError}>
               <StudioCanvas studio={studio} design={customDesign ?? design} command={command} highlight={highlight} captureRef={actions ? capture : undefined} visible={visible} reduced={reduced}
                 auto={activeMotion} gestures={!touch || gestures} wheel={touch ? gestures : wheel}
                 onReady={markReady} onLoss={markLoss} onEngaged={markEngaged} />
