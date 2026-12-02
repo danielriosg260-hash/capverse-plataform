@@ -1,6 +1,5 @@
 /* Motion constants shared by editorial entrances and interaction feedback. */
 :root {
-  --motion-snap: 170ms;
   --motion-arrive: 290ms;
   --motion-share: 430ms;
   --motion-glide: cubic-bezier(.2,.78,.27,1);

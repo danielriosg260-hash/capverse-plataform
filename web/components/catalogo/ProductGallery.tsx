@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useState, ViewTransition } from "react";
+import { useState } from "react";
+import { ProductPhotoTransition } from "../ProductPhotoTransition";
 import type { Cap } from "@/types/cap";
 import { colorName } from "@/data/catalogo";
 
@@ -17,12 +18,12 @@ export function ProductGallery({ product }: { product: Cap }) {
   return (
     <div className="product-visual">
       <figure className="product-figure">
-        <ViewTransition name={`cap-photo-${product.id}`} share="product-morph" default="none">
+        <ProductPhotoTransition id={product.id}>
         <div className="product-figure-media">
           <Image key={resource} src={resource} fill sizes="(max-width: 800px) 100vw, 58vw" preload={resource === primary}
             alt={`${label} de ${product.nombre}`} />
         </div>
-        </ViewTransition>
+        </ProductPhotoTransition>
         <figcaption>{label}</figcaption>
       </figure>
       <fieldset className="product-colors glass">

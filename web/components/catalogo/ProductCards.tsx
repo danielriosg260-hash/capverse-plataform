@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { ViewTransition } from "react";
+import { ProductPhotoTransition } from "../ProductPhotoTransition";
 import Link from "next/link";
 import type { Cap } from "@/types/cap";
 import { colorName, productImage, productPath, referenceValue } from "@/data/catalogo";
@@ -17,7 +17,7 @@ export function ProductCard({ cap, editorial = false, nested = false, eager = fa
   return (
     <article className="catalog-card">
       <Link className="catalog-card-link" href={productPath(cap)}>
-        {nested ? photo : <ViewTransition name={`cap-photo-${cap.id}`} share="product-morph" default="none">{photo}</ViewTransition>}
+        {nested ? photo : <ProductPhotoTransition id={cap.id}>{photo}</ProductPhotoTransition>}
         <div className="catalog-card-copy">
           <p className="eyebrow">{cap.coleccion ?? cap.edicion}</p>
           <Heading>{cap.nombre}</Heading>
