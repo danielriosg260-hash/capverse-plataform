@@ -25,3 +25,6 @@
 
 - Start welcome timelines only after at least one image has decoded, and keep a visible fallback for slow or unavailable images.
 - When Next hides a WebGL route with Activity, give its restored canvas a new identity so asynchronous R3F teardown cannot dispose the active renderer.
+
+- Un reintento de pedido con respuesta perdida debe llegar al RPC con su UUID y cotizacion originales, aunque la primera reserva haya agotado el stock. Rechazos definitivos liberan ese UUID.
+- Los respaldos read/merge/upsert pierden escrituras entre dispositivos: combinar preferencias en una transaccion del servidor y usar revisiones esperadas para disenos.
