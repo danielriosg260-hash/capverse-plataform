@@ -1,8 +1,9 @@
+import { CommercialPrice } from "@/components/commerce/Catalogue";
 import Image from "next/image";
 import { ProductPhotoTransition } from "../ProductPhotoTransition";
 import Link from "next/link";
 import type { Cap } from "@/types/cap";
-import { colorName, productImage, productPath, referenceValue } from "@/data/catalogo";
+import { colorName, productImage, productPath } from "@/data/catalogo";
 import { FavoriteButton } from "./favorites";
 import { DepthSurface } from "../DepthSurface";
 
@@ -32,7 +33,7 @@ export function ProductCard({ cap, editorial = false, nested = false, eager = fa
           {cap.colores.map((color) => <span key={color} title={colorName(color)} style={{ backgroundColor: color }} />)}
           <span className="sr-only">{cap.colores.map(colorName).join(", ")}</span>
         </div>
-        <p>Valor de referencia <strong>{referenceValue(cap)}</strong></p>
+        <p>Valor de referencia <strong>{<CommercialPrice product={cap} />}</strong></p>
       </div>
     </article>
   );

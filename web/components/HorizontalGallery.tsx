@@ -1,4 +1,5 @@
 "use client";
+import { CommercialPrice } from "@/components/commerce/Catalogue";
 
 import Image from "next/image";
 import Link from "next/link";
@@ -6,7 +7,7 @@ import { motion } from "framer-motion";
 import { useCapverseReducedMotion } from "./useReducedMotion";
 import { DepthSurface } from "./DepthSurface";
 import type { Cap } from "@/types/cap";
-import { formatPrice, productImage, productPath } from "@/data/catalogo";
+import { productImage, productPath } from "@/data/catalogo";
 
 export function HorizontalGallery({ caps }: { caps: Cap[] }) {
   const reduced = useCapverseReducedMotion();
@@ -38,7 +39,7 @@ export function HorizontalGallery({ caps }: { caps: Cap[] }) {
                 <summary aria-label={`Detalles de ${cap.nombre}`}>Detalles <span className="detail-icon" aria-hidden="true" /></summary>
                 <p>{cap.descripcion}</p>
                 <p className="product-silhouette">{cap.silueta}</p>
-                <p className="product-price">Valor de referencia <strong>{formatPrice(cap.precio)}</strong></p>
+                <p className="product-price">Valor de referencia <strong>{<CommercialPrice product={cap} />}</strong></p>
               </details>
             </div>
           </article>

@@ -18,6 +18,8 @@ export interface Cap {
 }
 
 export interface ProductVariant {
+  unitPriceCop?: number;
+  stock?: number;
   id: string;
   nombre: string;
   hex: string;

@@ -1,4 +1,5 @@
 "use client";
+import { CommercialPrice } from "@/components/commerce/Catalogue";
 
 import Image from "next/image";
 import Link from "next/link";
@@ -6,7 +7,6 @@ import { FavoriteButton } from "./catalogo/favorites";
 import { AnimatePresence, motion, useInView } from "framer-motion";
 import { useCapverseReducedMotion } from "./useReducedMotion";
 import type { Cap } from "@/types/cap";
-import { formatPrice } from "@/data/catalogo";
 import { useCoverflowNavigation } from "./useCoverflowNavigation";
 
 const spring = { type: "spring", stiffness: 175, damping: 25, mass: 0.85 } as const;
@@ -121,7 +121,7 @@ export function Coverflow({ caps }: { caps: Cap[] }) {
                 {product.colores.map((color) => <span key={color} title={color} style={{ backgroundColor: color }} />)}
                 <span className="sr-only">{product.colores.join(", ")}</span>
               </div>
-              <p>Valor de referencia <strong>{formatPrice(product.precio)}</strong></p>
+              <p>Valor de referencia <strong>{<CommercialPrice product={product} />}</strong></p>
             </div>
           </motion.div>
         </AnimatePresence>

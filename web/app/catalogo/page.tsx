@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { loadCatalogue } from "@/data/remote-catalogue";
 import { Suspense } from "react";
 import { ProductCards } from "@/components/catalogo/ProductCards";
 import { catalogPath, collections, colorName, facets, readCatalogQuery, sorts, type CatalogQuery } from "@/data/catalogo";
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 async function CatalogResults({ searchParams }: { searchParams: Promise<CatalogQuery> }) {
-  const { q, sort, view, selected, results, params } = readCatalogQuery(await searchParams);
+  const { q, sort, view, selected, results, params } = readCatalogQuery(await searchParams, (await loadCatalogue()).products);
   const active = facets.flatMap(({ key, label }) => (selected.get(key) ?? []).map((value) => ({ key, label, value })));
   const filtersCount = active.length;
   const activeCollections = selected.get("coleccion") ?? [];

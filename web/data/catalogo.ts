@@ -43,7 +43,7 @@ export const facets = [
 const normalize = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("es");
 const first = (value: CatalogQuery[string]) => Array.isArray(value) ? value[0] ?? "" : value ?? "";
 
-export function readCatalogQuery(query: CatalogQuery) {
+export function readCatalogQuery(query: CatalogQuery, products: Cap[] = caps) {
   const q = first(query.q).trim().slice(0, 120);
   const order = first(query.orden);
   const sort = Object.hasOwn(sorts, order) ? order as keyof typeof sorts : "destacados";
@@ -54,7 +54,7 @@ export function readCatalogQuery(query: CatalogQuery) {
   }));
 
   const words = normalize(q).split(/\s+/).filter(Boolean);
-  const results = caps.filter((cap) => {
+  const results = products.filter((cap) => {
     const text = normalize([
       cap.nombre, cap.descripcion, cap.silueta, cap.edicion, cap.coleccion,
       ...cap.colores, ...cap.colores.map(colorName),

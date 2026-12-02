@@ -1,9 +1,11 @@
+import { loadCatalogue } from "@/data/remote-catalogue";
+import { CommercialPrice } from "@/components/commerce/Catalogue";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { caps } from "@/data/caps";
-import { referenceValue, relatedProducts } from "@/data/catalogo";
+import { relatedProducts } from "@/data/catalogo";
 import { FavoriteButton } from "@/components/catalogo/favorites";
 import { ProductActions } from "@/components/commerce/ProductActions";
 import { ProductCards } from "@/components/catalogo/ProductCards";
@@ -28,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 async function ProductContent({ params }: { params: Props["params"] }) {
   const { slug } = await params;
-  const product = caps.find((cap) => cap.slug === slug);
+  const product = (await loadCatalogue()).products.find((cap) => cap.slug === slug);
   if (!product) notFound();
 
   return (
@@ -47,7 +49,7 @@ async function ProductContent({ params }: { params: Props["params"] }) {
           <dl>
             <div><dt>Silueta</dt><dd>{product.silueta}</dd></div>
             {product.coleccion && <div><dt>Colección</dt><dd>{product.coleccion}</dd></div>}
-            <div><dt>Valor de referencia</dt><dd>{referenceValue(product)}</dd></div>
+            <div><dt>Valor de referencia</dt><dd>{<CommercialPrice product={product} />}</dd></div>
           </dl>
           <FavoriteButton id={product.id} name={product.nombre} labeled />
           <ProductActions product={product} />
