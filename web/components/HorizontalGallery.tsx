@@ -1,33 +1,36 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import { useCapverseReducedMotion } from "./useReducedMotion";
 import type { Cap } from "@/types/cap";
-import { formatPrice } from "@/data/catalogo";
+import { formatPrice, productImage, productPath } from "@/data/catalogo";
 
 export function HorizontalGallery({ caps }: { caps: Cap[] }) {
   const reduced = useCapverseReducedMotion();
   return (
     <ul className="product-grid" aria-label="Selección de gorras">
-      {caps.map((cap) => (
+      {caps.map((cap, position) => (
         <motion.li key={cap.id}
-          initial={reduced ? false : { opacity: 0, y: 24, scale: .98 }}
-          whileInView={{ opacity: 1, y: 0, scale: 1 }}
+          initial={reduced ? false : { y: 14 }}
+          whileInView={{ y: 0 }}
           viewport={{ once: true, amount: .18 }}
-          transition={reduced ? { duration: 0 } : { duration: .62, delay: Math.min(caps.indexOf(cap), 5) * .055, ease: [.16, 1, .3, 1] }}>
+          transition={reduced ? { duration: 0 } : { duration: .46, delay: Math.min(position, 2) * .045, ease: [.16, 1, .3, 1] }}>
           <article className="product-card glass" id={"producto-" + cap.id} tabIndex={-1}>
-            <div className="product-image">
+            <Link className="product-image lookbook-product-link" href={productPath(cap)} aria-label={`Ver ficha de ${cap.nombre}`}>
               <Image
-                src={cap.imagenes[0]}
+                src={productImage(cap)}
                 alt=""
                 fill
+                loading={position < 2 ? "eager" : "lazy"}
                 sizes="(max-width: 520px) 100vw, (max-width: 960px) 50vw, 33vw"
               />
-            </div>
-            <div className="product-copy">
+            </Link>
+            <div className="product-copy lookbook-product-copy">
               <p className="eyebrow">{cap.edicion}</p>
-              <h3>{cap.nombre}</h3>
+              <h2>{cap.nombre}</h2>
+              <p>{cap.fraseEditorial}</p>
               <details className="product-details">
                 <summary aria-label={`Detalles de ${cap.nombre}`}>Detalles <span className="detail-icon" aria-hidden="true" /></summary>
                 <p>{cap.descripcion}</p>

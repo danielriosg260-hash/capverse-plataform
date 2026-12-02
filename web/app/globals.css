@@ -136,7 +136,6 @@ a, summary { -webkit-tap-highlight-color: transparent; }
 .product-image { position: relative; aspect-ratio: 16 / 10; background: var(--ink); border-bottom: 1px solid var(--line); }
 .product-image img { object-fit: contain; }
 .product-copy { padding: var(--space-md); }
-.product-copy h3 { font-size: clamp(1.16rem, 2vw, 1.45rem); font-weight: 750; letter-spacing: -.045em; margin-block: .25rem var(--space-xs); }
 
 .product-details summary {
   list-style: none;
@@ -625,7 +624,6 @@ a, summary { -webkit-tap-highlight-color: transparent; }
 .coverflow-swatches { display: flex; align-items: center; gap: .32rem; }
 .coverflow-swatches > span:not(.sr-only) { width: 18px; height: 18px; border: 1px solid #8a8f99; border-radius: 50%; }
 .coverflow-concept { margin-top: .65rem; text-align: end; }
-.collection-cards-heading { margin-bottom: var(--space-md); color: var(--white); font-weight: 750; font-size: 1.25rem; }
 .product-card:target { border-color: var(--accent); }
 
 @keyframes coverflow-hover { from { translate: 0 -5px; } to { translate: 0 6px; } }
@@ -656,8 +654,15 @@ a, summary { -webkit-tap-highlight-color: transparent; }
 /* Editorial catalogue and product pages */
 .navigation-links a[aria-current] { color: var(--white); background: rgb(255 255 255 / 9%); border: 1px solid var(--line-strong); }
 .favorite-count { display: grid; place-items: center; min-width: 1.25rem; height: 1.25rem; padding-inline: .2rem; border: 1px solid var(--line); border-radius: var(--radius-pill); color: var(--accent); font: 700 .68rem var(--font-detail); }
-.home-catalog-link { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: var(--space-sm); margin-bottom: var(--space-md); }
-.home-catalog-link .collection-cards-heading { margin-bottom: 0; }
+.selection-more { display: flex; justify-content: flex-end; margin-block-start: var(--space-md); }
+.lookbook-product-link { display: block; }
+.lookbook-product-link:focus-visible { outline-offset: -4px; }
+.lookbook-product-copy h2 { margin-block: .3rem .45rem; font: 850 clamp(1.15rem, 2.25vw, 1.65rem)/1.1 var(--font-editorial); }
+.lookbook-product-copy > p:not(.eyebrow) { color: var(--silver); margin-block-end: .85rem; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .lookbook-product-link img { transition: transform .4s var(--ease); }
+  .lookbook-product-link:hover img { transform: scale(1.045); }
+}
 .coverflow-product-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; }
 .editorial-page { padding-block: clamp(2rem, 5vw, 4.5rem) var(--space-xl); }
 .editorial-header { padding-bottom: clamp(1.4rem, 3.5vw, 2.6rem); }
@@ -988,13 +993,12 @@ a, summary { -webkit-tap-highlight-color: transparent; }
 .comparison-table table { border-collapse: collapse; width: 100%; text-align: left; }
 .comparison-table th, .comparison-table td { min-width: 8rem; padding: .75rem; border-bottom: 1px solid var(--line); }
 .comparison-table img { height: 7.5rem; object-fit: contain; }
-.lookbook-grid, .lookbook-story, .drop-campaign { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-md); }
-.lookbook-card, .drop-campaign { border-radius: var(--radius-card); overflow: hidden; }
-.lookbook-card a { display: block; }
-.lookbook-image, .drop-image { position: relative; aspect-ratio: 1.36; }
-.lookbook-image img, .drop-image img { object-fit: cover; }
-.lookbook-copy, .drop-copy { padding: clamp(1rem, 3vw, 2rem); }
-.lookbook-copy h2, .lookbook-story h2, .drop-copy h2 { font-size: clamp(1.3rem, 3vw, 2.35rem); font-weight: 850; }
+.lookbook-story, .drop-campaign { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-md); }
+.drop-campaign { border-radius: var(--radius-card); overflow: hidden; }
+.drop-image { position: relative; aspect-ratio: 1.36; }
+.drop-image img { object-fit: cover; }
+.drop-copy { padding: clamp(1rem, 3vw, 2rem); }
+.lookbook-story h2, .drop-copy h2 { font-size: clamp(1.3rem, 3vw, 2.35rem); font-weight: 850; }
 .lookbook-story { align-items: center; margin-block: 2rem; }
 .lookbook-story img { width: 100%; border-radius: var(--radius-card); }
 .lookbook-story p, .drop-copy p { margin-block: .6rem 1rem; }
@@ -1002,7 +1006,7 @@ a, summary { -webkit-tap-highlight-color: transparent; }
 .drop-countdown div { display: grid; gap: .2rem; color: var(--silver); font-size: .7rem; }
 .drop-countdown strong { font: 800 clamp(1rem, 3vw, 2.2rem)/1 var(--font-detail); color: var(--accent); }
 @media (max-width: 640px) {
-  .lookbook-grid, .lookbook-story, .drop-campaign { grid-template-columns: 1fr; }
+  .lookbook-story, .drop-campaign { grid-template-columns: 1fr; }
   .cart-row { grid-template-columns: 4rem minmax(0, 1fr); }
 }
 

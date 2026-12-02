@@ -31,8 +31,7 @@ export function IdentityCampaign() {
         <h2 id="identity-title">La ciudad es<br /><span>tu pasarela.</span></h2>
         <p>Coronas estructuradas, perfiles bajos y viseras curvas. Encuentra la silueta que va contigo.</p>
         <div className="identity-actions">
-          <Link className="action action--primary" href="/catalogo">Explorar colección <span aria-hidden="true">↗</span></Link>
-          <Link className="action action--secondary" href="/personalizar/urban-cap-classic">Personalizar mi gorra <span aria-hidden="true">↗</span></Link>
+          <Link className="action action--primary" href="/personalizar/urban-cap-classic">Personalizar mi gorra <span aria-hidden="true">↗</span></Link>
         </div>
       </motion.div>
     </section>

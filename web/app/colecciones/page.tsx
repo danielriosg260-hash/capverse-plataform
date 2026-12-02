@@ -14,7 +14,7 @@ export default function CollectionsPage() {
     <main id="contenido" tabIndex={-1} className="editorial-page shell">
       <header className="editorial-header">
         <h1>Colecciones.</h1>
-        <p>Explora las colecciones identificadas en el catálogo.</p>
+        <p>Elige una colección para ver sus siluetas en el catálogo.</p>
       </header>
       <ul className="collection-index">
         {collections.map((name) => {
