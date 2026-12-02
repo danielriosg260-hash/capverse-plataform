@@ -1,0 +1,55 @@
+/* Motion constants shared by editorial entrances and interaction feedback. */
+:root {
+  --motion-snap: 170ms;
+  --motion-arrive: 290ms;
+  --motion-share: 430ms;
+  --motion-glide: cubic-bezier(.2,.78,.27,1);
+}
+
+.hero-air-plane, .hero-air-plane::before, .hero-dust { position: absolute; inset: 0; pointer-events: none; }
+.hero-air-plane { z-index: 1; mix-blend-mode: screen; }
+.hero-air-plane::before {
+  content: "";
+  inset: -24% -16%;
+  background: radial-gradient(ellipse at 74% 30%, #bedb8c2b, transparent 36%),
+    linear-gradient(117deg, transparent 34%, #b5cbf11e 51%, transparent 67%);
+  animation: capverse-air 11s ease-in-out infinite alternate paused;
+}
+.hero-dust {
+  z-index: 1;
+  inset: 8%;
+  opacity: .54;
+  background:
+    radial-gradient(1px 1px at 16% 47%, #dfedcf, transparent),
+    radial-gradient(2px 2px at 23% 18%, #e5ffadad, transparent),
+    radial-gradient(1px 1px at 45% 69%, #b7d0e9, transparent),
+    radial-gradient(1px 1px at 63% 15%, #f6ffe9, transparent),
+    radial-gradient(2px 2px at 78% 61%, #dbf88a9d, transparent),
+    radial-gradient(1px 1px at 89% 36%, #dce8ff, transparent);
+  animation: capverse-dust 14s ease-in-out infinite alternate paused;
+}
+.cinematic-stage[data-in-view="true"] .hero-air-plane::before,
+.cinematic-stage[data-in-view="true"] .hero-dust,
+.cinematic-stage[data-in-view="true"] .hero-scroll::after { animation-play-state: running; }
+html:has([data-capverse-welcome][data-active]) .cinematic-stage :is(.hero-air-plane,.hero-scroll)::after,
+html:has([data-capverse-welcome][data-active]) .cinematic-stage .hero-air-plane::before,
+html:has([data-capverse-welcome][data-active]) .cinematic-stage .hero-dust { animation-play-state: paused; }
+.hero-scroll { position: relative; }
+.hero-scroll::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 1px solid #dbf88a7d;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: capverse-scroll-cue 2.9s ease-out infinite paused;
+}
+@keyframes capverse-air { from { transform: translate3d(-8%, 2%, 0) rotate(-5deg); opacity: .5; } to { transform: translate3d(7%, -6%, 0) rotate(4deg); opacity: .95; } }
+@keyframes capverse-dust { from { transform: translate3d(0, .5rem, 0); opacity: .35; } to { transform: translate3d(1.2rem, -.8rem, 0); opacity: .66; } }
+@keyframes capverse-scroll-cue { 0%, 14% { opacity: 0; transform: scale(.93); } 33% { opacity: .7; } 73%, 100% { opacity: 0; transform: scale(1.21); } }
+
+@media (max-width: 680px) { .hero-dust { opacity: .36; } }
+@media (prefers-reduced-motion: reduce) {
+  .hero-air-plane::before, .hero-dust { animation: none; }
+  .hero-scroll::after { display: none; }
+}

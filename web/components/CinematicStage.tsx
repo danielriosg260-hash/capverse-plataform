@@ -32,7 +32,10 @@ export function CinematicStage({ children, artwork }: { children: ReactNode; art
   const pitch = useTransform(y, [-1, 1], [2, -2]);
   const copyY = useTransform(scrollYProgress, [0, 1], [0, -26]);
   const imageOpacity = useTransform(scrollYProgress, [0, 0.25, 1], [1, 1, 0.25]);
-  const frameX = useTransform(x, [-1, 1], [9, -9]);
+  const frameX = useTransform(x, [-1, 1], [12, -12]);
+  const frameY = useTransform(scrollYProgress, [0, 1], [0, -48]);
+  const atmosphereX = useTransform(x, [-1, 1], [30, -30]);
+  const atmosphereY = useTransform(scrollYProgress, [0, 1], [0, -64]);
   const lightX = useTransform(x, [-1, 1], [0, 100]);
   const lightY = useTransform(y, [-1, 1], [0, 100]);
   const spotlight = useMotionTemplate`radial-gradient(ellipse at ${lightX}% ${lightY}%, rgb(208 224 240 / 24%), transparent 53%)`;
@@ -97,9 +100,12 @@ export function CinematicStage({ children, artwork }: { children: ReactNode; art
         }}>
           <div className="hero-image-reveal">{artwork}</div>
         </motion.div>
+        <motion.div className="hero-air-plane" aria-hidden="true"
+          style={reduced ? undefined : { x: atmosphereX, y: atmosphereY }} />
+        <div className="hero-dust" aria-hidden="true" />
         <motion.div className="hero-spotlight" aria-hidden="true" style={{ backgroundImage: spotlight, opacity: light }} />
       </div>
-      <motion.div className="hero-register" aria-hidden="true" style={reduced ? undefined : { x: frameX }}>
+      <motion.div className="hero-register" aria-hidden="true" style={reduced ? undefined : { x: frameX, y: frameY }}>
         <span /><span /><span />
       </motion.div>
       <motion.div className="hero-copy" style={reduced ? undefined : { y: copyY }}>{children}</motion.div>

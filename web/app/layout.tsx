@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { SiteNavigation } from "@/components/SiteNavigation";
 import "./globals.css";
+import "./motion.css";
 
 export const metadata: Metadata = {
   title: "CAPVERSE — Beyond the Cap",
