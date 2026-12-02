@@ -129,3 +129,53 @@ html:has([data-capverse-welcome][data-active]) .cinematic-stage .hero-dust { ani
 }
 @keyframes capverse-panel { from { opacity: .72; translate: 4px 0; } to { opacity: 1; translate: 0; } }
 @media (prefers-reduced-motion: reduce) { .studio-loading-track::before { animation: none; } }
+
+/* Identity campaign uses the originals' alpha, with separate travel, pointer and drift layers. */
+.identity-flight-stage {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  inline-size: 100%;
+  block-size: clamp(18rem, 36vw, 32rem);
+  background: radial-gradient(ellipse at 50% 55%, #1c222a 0%, transparent 72%);
+}
+.identity-flight-stage .identity-ring { top: 5%; }
+.identity-flight-stage .identity-ring--inner { top: 15%; }
+.identity-flight {
+  position: absolute;
+  inset-inline-start: 50%;
+  inset-block-start: 49%;
+  width: clamp(13rem, 32vw, 29rem);
+  aspect-ratio: 1.38;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+.identity-flight--urban-003 { z-index: 2; }
+.identity-flight--urban-006 { z-index: 1; }
+.identity-flight--urban-004 { z-index: 3; }
+.identity-flight-parallax, .identity-flight-drift { position: absolute; inset: 0; }
+.identity-flight-drift {
+  filter: drop-shadow(0 22px 24px #0009);
+  animation: identity-levitate 5.2s ease-in-out infinite alternate paused;
+}
+.identity-flight--urban-006 .identity-flight-drift { animation-delay: -2.6s; }
+.identity-flight--urban-004 .identity-flight-drift { animation-delay: -1.3s; }
+.identity-flight-drift img { object-fit: contain; }
+.identity-flight-stage[data-flight-visible="true"] .identity-flight-drift { animation-play-state: running; }
+.identity-flight-stage[data-flight-active="false"] .identity-flight--urban-003 { inset-inline-start: 25%; }
+.identity-flight-stage[data-flight-active="false"] .identity-flight--urban-004 { inset-inline-start: 50%; }
+.identity-flight-stage[data-flight-active="false"] .identity-flight--urban-006 { inset-inline-start: 75%; }
+
+@keyframes identity-levitate { from { transform: translate3d(0,-7px,0); } to { transform: translate3d(0,9px,0); } }
+
+@media (max-width: 680px) {
+  .identity-flight-stage { block-size: clamp(15rem, 65vw, 22rem); }
+  .identity-flight { width: min(63vw, 17rem); }
+  .identity-flight-stage[data-flight-active="false"] .identity-flight { width: min(43vw, 13rem); }
+  .identity-flight-stage .identity-ring--outer { left: -12%; }
+  .identity-flight-stage .identity-ring--inner { left: 14%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .identity-flight, .identity-flight-parallax { transform: none !important; }
+  .identity-flight-drift { animation: none; }
+}
