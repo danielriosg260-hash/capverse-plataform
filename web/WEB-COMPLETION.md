@@ -120,14 +120,24 @@ ESLint, TypeScript, build y pruebas dirigidas de errores Auth, preferencias, cat
 
 ## Validación de la Preview — 2026-12-03
 
-Destino: la Preview de `feat/ultimate-web-experience` en Vercel, inicialmente en `5bbc480`. Las pruebas de navegador se ejecutan contra la URL desplegada, con DevTools en localhost. El perfil de Edge es aislado. La prueba comercial simula existencias en la respuesta del navegador para verificar el carrito. La verificación de precios usa lecturas independientes de Vercel y Supabase. Los 18 SKU coincidieron, de 30.000 a 110.000 COP, y la lectura de inventario devolvió cero unidades. No se registraron pedidos ni se cambió inventario.
+La validación se hizo en la Preview de `feat/ultimate-web-experience` en Vercel, inicialmente en `5bbc480`. Las pruebas de navegador se ejecutan contra la URL desplegada, con DevTools en localhost. El perfil de Edge es aislado. La prueba comercial simula existencias en la respuesta del navegador para verificar el carrito. La verificación de precios usa lecturas independientes de Vercel y Supabase. Los 18 SKU coincidieron, de 30.000 a 110.000 COP, y la lectura de inventario devolvió cero unidades. No se registraron pedidos ni se cambió inventario.
 
 - Cuenta QA B: inicio de sesión real, sesión en otra pestaña y cierre propagado. Recuperación de diseños y de favoritos/carrito leída de Supabase y aplicada en el navegador. Perfil, escritura de respaldo y cambio automatizado de contraseña se interceptaron en DevTools. El usuario confirmó por separado que el correo real abrió «Nueva contraseña» en la Preview y que pudo iniciar sesión con la nueva contraseña. La credencial local de QA A devolvió `invalid_credentials`.
 - Studio 3D, Custom Lab y Probador renderizaron en Edge de escritorio y móvil emulado. Se probó encuadre, giro, edición, guardado local, uso del diseño guardado en el probador, pose y orientación de visera. El recorrido no registró excepciones ni errores de consola o red.
 - En repeticiones de la Preview inicial se observó una secuencia incompleta de bienvenida y un desplazamiento del fondo con el visor abierto. La corrección conserva el plazo y fallback de la intro, espera la carga antes de decodificar cada imagen y fija la página mientras el visor está abierto.
+- La Preview actualizada en `54ae4d3` mostró las seis siluetas completas en Edge a 1440 y 390 px. Se verificaron salida, Omitir intro, Escape, fallback y movimiento reducido. El visor pasó ampliación, cierre por los tres mecanismos, restauración de foco y desbloqueo de scroll. Los 18 importes también coincidieron con la ficha por SKU y con el carrito de prueba, cuyo total para dos unidades por SKU fue 2.340.000 COP.
+- El recorrido comercial final en `54ae4d3` pasó en escritorio y móvil con vigilancia de red y consola. Incluyó transición compartida, selección de color, favoritos, carrito, guardado de diseños, Editorial y carrusel. Las capturas se guardaron en `CreatorTemp/capverse-preview-5bbc480`. Para reproducir las pruebas publicadas, pasar la URL de Preview y la URL local de DevTools a los scripts de navegador. `check-auth-browser.mjs` acepta `--account=B`; `check-polish-browser.mjs` acepta `--3d`, `--visor` y `--precios` para recorridos dirigidos.
 
 ### Publicación segura, pendiente de autorización
 
-1. Verificar en Vercel el SHA exacto de la Preview que haya pasado las pruebas. Reservar una rama de producción dedicada, por ejemplo `release/capverse-web`, apuntando a ese SHA. Mantener `main` fuera de la regla de compilación y de la rama de producción seleccionada.
-2. Antes de configurar el seguimiento de la rama dedicada, desactivar la asignación automática de dominios de producción en Vercel. Adaptar la guarda del panel para permitir solo la pareja `preview / feat/ultimate-web-experience` y la pareja `production / release/capverse-web`, y rechazar cualquier otra combinación. Configurar las variables públicas del proyecto Supabase de destino en el entorno Production y autorizar el retorno a `/cuenta` en su dominio real.
-3. Crear un build de producción en estado Staged para el SHA aprobado, validar su URL sin dominios de producción y esperar autorización explícita antes de elegir Promote. Registrar el despliegue anterior apto para rollback si existe. [Producción en etapas y promoción manual](https://vercel.com/docs/deployments/promoting-a-deployment)
+1. Verificar en Vercel el SHA exacto de la Preview que haya pasado las pruebas. Partir de ese SHA para la rama dedicada `release/capverse-web`, con un único ajuste de configuración de despliegue. Mantener `main` fuera de la regla de compilación y de la rama de producción seleccionada.
+2. Antes de configurar el seguimiento de esa rama, desactivar la asignación automática de dominios de producción en Vercel. Usar la guarda siguiente como Build Command del panel y en `web/vercel.json` de la rama de release. El archivo tiene precedencia donde existe. Configurar las variables públicas del proyecto Supabase de destino en el entorno Production y autorizar el retorno a `/cuenta` en su dominio real. [Precedencia de vercel.json](https://vercel.com/docs/project-configuration/vercel-json)
+
+   ```sh
+   case "$VERCEL_ENV/$VERCEL_GIT_COMMIT_REF" in
+     preview/feat/ultimate-web-experience|production/release/capverse-web) npm run build ;;
+     *) echo "Rama o entorno fuera del lanzamiento autorizado"; exit 1 ;;
+   esac
+   ```
+
+3. Crear un build de producción en estado Staged para el SHA de release, validar su URL sin dominios de producción y esperar autorización explícita antes de elegir Promote. Registrar el despliegue anterior apto para rollback si existe. [Producción en etapas y promoción manual](https://vercel.com/docs/deployments/promoting-a-deployment)
