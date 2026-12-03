@@ -41,6 +41,7 @@ export function Cart() {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [confirmed, setConfirmed] = useState(false);
+  const [cartFeedback, setCartFeedback] = useState("");
   const busy = useRef(false);
   const request = useRef<{ key: string; id: string } | null>(null);
   const entries = Object.entries(items).flatMap(([sku, quantity]) => {
@@ -100,26 +101,38 @@ export function Cart() {
   }
 
   return <>
-    {confirmed && <p role="status">Pedido registrado sin cobro. Consulta el detalle en <Link href="/cuenta">tu cuenta</Link>.</p>}
-    {entries.length ? <>
+    <div className="polish-feedback" role="status">{confirmed ? <>Pedido registrado sin cobro. <Link href="/cuenta">Ver el pedido en mi cuenta ↗</Link></> : cartFeedback}</div>
+    {entries.length ? <div className="polish-cart-layout">
       <ul className="cart-list">{entries.map(({ cap, variant, sku, quantity }) => <li key={sku} className="glass cart-row">
         <Image src={variant.imagen} width={96} height={96} alt="" />
-        <div><Link href={`/producto/${cap.slug}`}>{cap.nombre}</Link><p>{variant.nombre} · {formatPrice(variant.unitPriceCop ?? cap.precio)}</p></div>
-        <label className="catalog-field">Cantidad<select disabled={pending} value={quantity} onChange={(event) => setQuantity(sku, Number(event.target.value))}>
+        <div><Link href={`/producto/${cap.slug}`}>{cap.nombre}</Link><p>{variant.nombre} · {formatPrice(variant.unitPriceCop ?? cap.precio)} por unidad</p>
+          {catalogue.source === "remote" && (!variant.disponible || (variant.stock ?? 0) < quantity) &&
+            <p className="polish-stock-note">{variant.stock ? `Solo ${variant.stock} disponibles` : "Agotada"}</p>}
+        </div>
+        <label className="catalog-field">Cantidad<select disabled={pending} value={quantity} onChange={(event) => {
+          setQuantity(sku, Number(event.target.value));
+          setCartFeedback("Cantidad actualizada.");
+        }}>
           {Array.from({ length: 10 }, (_, i) => <option key={i + 1}>{i + 1}</option>)}
         </select></label>
-        <button disabled={pending} onClick={() => setQuantity(sku, 0)}>Quitar</button>
+        <button className="polish-text-button" disabled={pending} aria-label={`Quitar ${cap.nombre} en ${variant.nombre}`} onClick={() => {
+          setQuantity(sku, 0);
+          setCartFeedback(`${cap.nombre} en ${variant.nombre} se quitó del carrito.`);
+        }}>Quitar</button>
       </li>)}</ul>
-      <div className="glass lab-panel commerce-panel cart-summary">
-        <p>Total de referencia <strong>{formatPrice(entries.reduce((sum, item) => sum + (item.variant.unitPriceCop ?? item.cap.precio) * item.quantity, 0))}</strong></p>
+      <aside className="glass lab-panel commerce-panel cart-summary" aria-labelledby="polish-cart-title" aria-busy={pending}>
+        <h2 id="polish-cart-title">Resumen del pedido</h2>
+        <p className="polish-cart-total">Total de referencia <strong>{formatPrice(entries.reduce((sum, item) => sum + (item.variant.unitPriceCop ?? item.cap.precio) * item.quantity, 0))}</strong></p>
         {cloudEnabled && user ? <button className="action action--primary" disabled={pending || (catalogue.source !== "remote" && !pendingRequest(user.id, entries.map(({sku, quantity, cap, variant}) => ({sku, quantity, quote: variant.unitPriceCop ?? cap.precio})).sort((a,b) => a.sku.localeCompare(b.sku))))} onClick={() => void checkout()}>
           {pending ? "Registrando pedido…" : "Registrar pedido"}</button> : cloudEnabled
           ? <Link href="/cuenta" className="action action--primary">Iniciar sesión para continuar</Link>
           : <p>El carrito se guarda aquí. Activa Supabase para registrar pedidos.</p>}
         {cloudEnabled && catalogue.source !== "remote" && <div><p>No hay conexión con el catálogo. Conservamos tu carrito y los valores de referencia.</p><button disabled={pending} onClick={() => void catalogue.refresh()}>Reintentar conexión</button></div>}
         {cloudEnabled && <p>El precio y la disponibilidad se confirman al registrar el pedido. No se realiza un cobro.</p>}
-        <p role="status">{message}</p>
-      </div>
-    </> : <div className="catalog-empty glass"><h2>Tu carrito está vacío.</h2><Link href="/catalogo">Explorar catálogo ↗</Link></div>}
+        <p className="polish-feedback" role="status">{message}</p>
+      </aside>
+    </div> : <section className="catalog-empty polish-empty glass"><div><h2>Tu carrito está vacío</h2>
+      <p>Elige un color disponible en la ficha de una gorra para añadirlo.</p>
+      <Link className="action action--primary" href="/catalogo">Explorar catálogo <span aria-hidden="true">↗</span></Link></div></section>}
   </>;
 }

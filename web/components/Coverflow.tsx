@@ -8,6 +8,7 @@ import { AnimatePresence, motion, useInView } from "framer-motion";
 import { useCapverseReducedMotion } from "./useReducedMotion";
 import type { Cap } from "@/types/cap";
 import { useCoverflowNavigation } from "./useCoverflowNavigation";
+import { colorName } from "@/data/catalogo";
 
 const spring = { type: "spring", stiffness: 175, damping: 25, mass: 0.85 } as const;
 const instant = { duration: 0 };
@@ -23,7 +24,7 @@ export function Coverflow({ caps }: { caps: Cap[] }) {
   if (!product) return null;
 
   return (
-    <div className="coverflow" role="region" aria-label="Exhibición Coverflow" aria-roledescription="carrusel" onKeyDown={onKeyDown}>
+    <div className="coverflow" role="region" aria-label="Siluetas CAPVERSE" aria-roledescription="carrusel" onKeyDown={onKeyDown}>
       <div
         ref={viewport}
         className="coverflow-viewport"
@@ -92,7 +93,7 @@ export function Coverflow({ caps }: { caps: Cap[] }) {
           <span className="coverflow-count" aria-hidden="true">{dimensions(active + 1)} <span>/</span> {dimensions(caps.length)}</span>
           <button type="button" aria-label="Producto siguiente" onClick={() => step(1)} disabled={active === caps.length - 1}>→</button>
         </div>
-        <div className="coverflow-dots" aria-label="Seleccionar producto">
+        <div className="coverflow-dots" role="group" aria-label="Seleccionar producto">
           {caps.map((cap, index) => (
             <button key={cap.id} type="button" aria-label={`${index + 1}. ${cap.nombre}`} aria-current={index === active ? "true" : undefined} onClick={() => choose(index)} />
           ))}
@@ -118,8 +119,8 @@ export function Coverflow({ caps }: { caps: Cap[] }) {
             <div className="coverflow-product-secondary">
               <p className="coverflow-quote">«{product.fraseEditorial}»</p>
               <div className="coverflow-swatches" aria-label="Colores del producto">
-                {product.colores.map((color) => <span key={color} title={color} style={{ backgroundColor: color }} />)}
-                <span className="sr-only">{product.colores.join(", ")}</span>
+                {product.colores.map((color) => <span key={color} title={colorName(color)} style={{ backgroundColor: color }} />)}
+                <span className="sr-only">{product.colores.map(colorName).join(", ")}</span>
               </div>
               <p>Valor de referencia <strong>{<CommercialPrice product={product} />}</strong></p>
             </div>

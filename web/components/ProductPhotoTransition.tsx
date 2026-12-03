@@ -12,10 +12,10 @@ function visible() {
   return document.visibilityState === "visible" && typeof document.startViewTransition === "function";
 }
 
-export function ProductPhotoTransition({ id, children }: { id: string; children: ReactNode }) {
+export function ProductPhotoTransition({ id, active = true, children }: { id: string; active?: boolean; children: ReactNode }) {
   const available = useSyncExternalStore(subscribe, visible, () => false);
   const reduced = useCapverseReducedMotion();
-  return <ViewTransition name={`cap-photo-${id}`} share={available && !reduced ? "product-morph" : "none"} default="none">
+  return <ViewTransition name={active ? `cap-photo-${id}` : undefined} share={active && available && !reduced ? "product-morph" : "none"} default="none">
     {children}
   </ViewTransition>;
 }

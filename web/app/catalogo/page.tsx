@@ -3,6 +3,7 @@ import Link from "next/link";
 import { loadCatalogue } from "@/data/remote-catalogue";
 import { Suspense } from "react";
 import { ProductCards } from "@/components/catalogo/ProductCards";
+import { CollectionEmpty, CollectionHeading, CollectionLoading } from "@/components/catalogo/CollectionStates";
 import { catalogPath, collections, colorName, facets, readCatalogQuery, sorts, type CatalogQuery } from "@/data/catalogo";
 
 export const metadata: Metadata = {
@@ -82,15 +83,13 @@ async function CatalogResults({ searchParams }: { searchParams: Promise<CatalogQ
             const text = key === "color" ? colorName(value) : value;
             return <Link key={key + value} href={catalogPath(next)} aria-label={`Quitar filtro ${label}: ${text}`}>{text} ×</Link>;
           })}
-          <Link href="/catalogo">Limpiar todo</Link>
+          {results.length > 0 && <Link href="/catalogo">Limpiar todo</Link>}
         </div>
       )}
       {results.length ? <ProductCards products={results} editorial={view === "editorial"} eagerCount={2} /> : (
-        <div className="catalog-empty glass">
-          <h2>Sin resultados</h2>
-          <p>Prueba otro término o elimina algún filtro.</p>
-          <Link className="action action--primary" href="/catalogo">Limpiar búsqueda y filtros</Link>
-        </div>
+        <CollectionEmpty title="No encontramos gorras" action={<Link className="action action--primary" href="/catalogo">Limpiar búsqueda y filtros</Link>}>
+          Prueba otro término o elimina algún filtro.
+        </CollectionEmpty>
       )}
     </>
   );
@@ -98,13 +97,13 @@ async function CatalogResults({ searchParams }: { searchParams: Promise<CatalogQ
 
 export default function CatalogPage({ searchParams }: { searchParams: Promise<CatalogQuery> }) {
   return (
-    <main id="contenido" tabIndex={-1} className="editorial-page shell">
-      <header className="editorial-header">
-        <p className="eyebrow">La colección CAPVERSE</p>
-        <h1>Catálogo editorial.</h1>
-        <p>Explora la colección por silueta, edición o color. Las vistas de producto son imágenes conceptuales.</p>
-      </header>
-      <Suspense fallback={<p role="status">Cargando catálogo…</p>}>
+    <main id="contenido" tabIndex={-1} className="editorial-page polish-page shell">
+      <CollectionHeading><header className="editorial-header polish-masthead polish-masthead--catalogue">
+        <div><h1>Catálogo editorial.</h1>
+          <p>Explora la colección por silueta, edición o color.</p></div>
+        <a href="#colecciones-catalogo" className="polish-masthead-link">Buscar y filtrar <span aria-hidden="true">↓</span></a>
+      </header></CollectionHeading>
+      <Suspense fallback={<CollectionLoading label="Cargando catálogo…" />}>
         <CatalogResults searchParams={searchParams} />
       </Suspense>
     </main>

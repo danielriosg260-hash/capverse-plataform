@@ -42,7 +42,7 @@ export function SiteNavigation() {
               <summary>Más</summary>
               <div className="navigation-more-links glass">
                 {[
-                  ["/probador", "Probador 3D"], ["/lookbook", "Lookbook"],
+                  ["/probador", "Probador 3D"], ["/lookbook", "Editorial"],
                   ["/lanzamientos", "Lanzamientos"], ["/cuenta", "Mi cuenta"],
                 ].map(([href, label]) => <Link key={href} href={href}
                   aria-current={path === href ? "page" : undefined}

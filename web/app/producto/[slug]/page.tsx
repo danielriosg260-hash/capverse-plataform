@@ -1,7 +1,5 @@
 import { loadCatalogue } from "@/data/remote-catalogue";
-import { CommercialPrice } from "@/components/commerce/Catalogue";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { caps } from "@/data/caps";
@@ -10,6 +8,8 @@ import { FavoriteButton } from "@/components/catalogo/favorites";
 import { ProductActions } from "@/components/commerce/ProductActions";
 import { ProductCards } from "@/components/catalogo/ProductCards";
 import { ProductExperience } from "@/components/studio/ProductExperience";
+import { ProductSelection } from "@/components/catalogo/ProductSelection";
+import { CollectionHeading, CollectionLoading } from "@/components/catalogo/CollectionStates";
 
 type Props = PageProps<"/producto/[slug]">;
 
@@ -34,27 +34,29 @@ async function ProductContent({ params }: { params: Props["params"] }) {
   if (!product) notFound();
 
   return (
-    <main id="contenido" tabIndex={-1} className="editorial-page product-page shell">
-      <Link className="catalog-back" href="/catalogo">← Catálogo</Link>
+    <main id="contenido" tabIndex={-1} className="editorial-page product-page polish-page shell">
+      <ProductSelection key={product.id} product={product}>
       <div className="product-layout">
-        <div className="product-heading">
+        <CollectionHeading><header className="product-heading">
           <p className="eyebrow">{product.edicion}</p>
           <h1>{product.nombre}</h1>
-        </div>
+        </header></CollectionHeading>
         <ProductExperience product={product} />
         <section className="product-description glass" aria-labelledby="product-design">
+          <div className="polish-product-actions">
+            <ProductActions product={product} />
+            <FavoriteButton id={product.id} name={product.nombre} labeled />
+          </div>
+          <h2 id="product-design">Diseño</h2>
           <p className="product-quote">«{product.fraseEditorial}»</p>
           <p>{product.descripcion}</p>
-          <h2 id="product-design">Diseño</h2>
           <dl>
             <div><dt>Silueta</dt><dd>{product.silueta}</dd></div>
             {product.coleccion && <div><dt>Colección</dt><dd>{product.coleccion}</dd></div>}
-            <div><dt>Valor de referencia</dt><dd>{<CommercialPrice product={product} />}</dd></div>
           </dl>
-          <FavoriteButton id={product.id} name={product.nombre} labeled />
-          <ProductActions product={product} />
         </section>
       </div>
+      </ProductSelection>
       <section className="related-products" aria-labelledby="related-title">
         <h2 id="related-title">Siluetas relacionadas</h2>
         <ProductCards products={relatedProducts(product)} nested />
@@ -64,7 +66,7 @@ async function ProductContent({ params }: { params: Props["params"] }) {
 }
 
 export default function ProductPage({ params }: Props) {
-  return <Suspense fallback={<main id="contenido" tabIndex={-1} className="editorial-page product-page shell"><p role="status">Cargando producto…</p></main>}>
+  return <Suspense fallback={<main id="contenido" tabIndex={-1} className="editorial-page product-page polish-page shell"><CollectionLoading label="Cargando producto…" /></main>}>
     <ProductContent params={params} />
   </Suspense>;
 }

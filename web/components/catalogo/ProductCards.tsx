@@ -1,7 +1,7 @@
 import { CommercialPrice } from "@/components/commerce/Catalogue";
 import Image from "next/image";
 import { ProductPhotoTransition } from "../ProductPhotoTransition";
-import Link from "next/link";
+import { ProductDetailLink } from "./ProductDetailLink";
 import type { Cap } from "@/types/cap";
 import { colorName, productImage, productPath } from "@/data/catalogo";
 import { FavoriteButton } from "./favorites";
@@ -17,7 +17,7 @@ export function ProductCard({ cap, editorial = false, nested = false, eager = fa
   );
   return (
     <article className="catalog-card">
-      <Link className="catalog-card-link" href={productPath(cap)}>
+      <ProductDetailLink className="catalog-card-link" href={productPath(cap)}>
         {nested ? photo : <ProductPhotoTransition id={cap.id}>{photo}</ProductPhotoTransition>}
         <div className="catalog-card-copy">
           <p className="eyebrow">{cap.coleccion ?? cap.edicion}</p>
@@ -26,7 +26,7 @@ export function ProductCard({ cap, editorial = false, nested = false, eager = fa
           {cap.studio && <p className="catalog-card-3d">Estudio 3D disponible</p>}
           <span className="catalog-card-arrow" aria-hidden="true">↗</span>
         </div>
-      </Link>
+      </ProductDetailLink>
       <FavoriteButton id={cap.id} name={cap.nombre} />
       <div className="catalog-card-meta">
         <div className="catalog-swatches" aria-label="Colores">

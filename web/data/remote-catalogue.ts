@@ -5,6 +5,14 @@ export type Catalogue = { source: "remote" | "local" | "fallback"; products: Cap
 const record = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const image = (value: unknown): value is string => typeof value === "string" && /^\/(editorial|products)\/[a-zA-Z0-9/_-]+\.(webp|png|jpg|jpeg)$/.test(value);
 const integer = (value: unknown, min: number): value is number => Number.isSafeInteger(value) && Number(value) >= min && Number(value) <= 2147483647;
+const legacyEncoding = new TextDecoder("windows-1252");
+const utf8 = new TextEncoder();
+
+function editorialText(remote: string, seed?: string) {
+  if (!seed || remote === seed) return remote;
+  const bytes = utf8.encode(seed);
+  return remote === legacyEncoding.decode(bytes) || remote === String.fromCharCode(...bytes) ? seed : remote;
+}
 
 export function parseCatalogue(input: unknown): Cap[] {
   if (!Array.isArray(input) || input.length !== caps.length) throw Error("Incomplete catalogue");
@@ -30,12 +38,14 @@ export function parseCatalogue(input: unknown): Cap[] {
         || typeof v.disponible !== "boolean" || !integer(v.unitPriceCop, 1) || !integer(v.stock, 0)) throw Error("Invalid inventory contract");
       if (ids.has(base.id)) throw Error("Duplicate SKU");
       ids.add(base.id);
-      return { ...base, nombre: v.nombre, hex: v.hex, imagen: v.imagen, disponible: v.disponible && v.stock > 0,
+      return { ...base, nombre: editorialText(v.nombre, base.nombre), hex: v.hex, imagen: v.imagen, disponible: v.disponible && v.stock > 0,
         unitPriceCop: v.unitPriceCop, stock: v.stock } satisfies ProductVariant;
     });
     // Remote editorial content; trusted model/camera contract stays with the reviewed web build.
-    return { ...local, nombre: doc.nombre as string, edicion: doc.edicion as string, coleccion: doc.coleccion as string | undefined,
-      silueta: doc.silueta as string, descripcion: doc.descripcion as string, fraseEditorial: doc.fraseEditorial as string,
+    return { ...local, nombre: editorialText(doc.nombre as string, local.nombre), edicion: editorialText(doc.edicion as string, local.edicion),
+      coleccion: typeof doc.coleccion === "string" ? editorialText(doc.coleccion, local.coleccion) : undefined,
+      silueta: editorialText(doc.silueta as string, local.silueta), descripcion: editorialText(doc.descripcion as string, local.descripcion),
+      fraseEditorial: editorialText(doc.fraseEditorial as string, local.fraseEditorial),
       colores: doc.colores as string[], imagenes: doc.imagenes as string[], imagenEditorial: doc.imagenEditorial as string | undefined,
       precio: Math.min(...validated.map(v => v.unitPriceCop)), moneda: "COP", variantes: validated };
   });

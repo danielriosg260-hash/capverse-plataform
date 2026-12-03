@@ -34,3 +34,5 @@
 - Los formularios con contraseñas deben usar method=post y las pruebas de navegador deben esperar a su hidratación antes de enviarlos. La longitud mínima de registro no debe impedir login de cuentas ya existentes.
 - En Cuenta, importar CSS con clases prefijadas desde la ruta. Tailwind/Turbopack emitió selectores de un módulo sin sus nombres exportados, aunque build pasó. Verificar CSS computado y capturas en el build de producción.
 - La bienvenida ya usa WebP con transparencia alfa. Conservar su proporción con `object-fit: contain`, aplicar sombras a la silueta y dejar el vidrio en el fondo. Comprobar que cada gorra cruza completa entre ambos bordes.
+- La disponibilidad remota indica stock. La galería debe mostrar la imagen del SKU seleccionado aunque esté agotado y compartir la selección con el estudio y el carrito.
+- Si el catálogo devuelve texto de semilla mal codificado, corregir al leer solo las coincidencias exactas con la semilla conocida. Conservar textos editados, precios y existencias remotos.

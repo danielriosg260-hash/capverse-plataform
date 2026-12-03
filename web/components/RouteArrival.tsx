@@ -15,6 +15,7 @@ export function RouteArrival() {
     if (!changed || reduced || path === "/") return;
 
     const heading = [...document.querySelectorAll<HTMLElement>("main h1")].find((title) => title.getClientRects().length);
+    if (heading?.closest(".polish-page") && typeof document.startViewTransition === "function") return;
     const animation = heading?.animate(
       [{ opacity: .64, translate: "0 8px" }, { opacity: 1, translate: "0 0" }],
       { duration: 290, easing: "cubic-bezier(.2,.78,.27,1)" },

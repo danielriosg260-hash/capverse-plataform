@@ -21,7 +21,7 @@ export default function Home() {
           </div>
           <Coverflow caps={caps} />
           <div className="selection-more">
-            <Link href="/lookbook" className="action action--secondary">Ver lookbook <span aria-hidden="true">↗</span></Link>
+            <Link href="/lookbook" className="action action--secondary">Ver editorial <span aria-hidden="true">↗</span></Link>
           </div>
         </section>
         <IdentityCampaign />

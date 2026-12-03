@@ -2,9 +2,11 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { Cap } from "@/types/cap";
 import { ProductGallery } from "@/components/catalogo/ProductGallery";
+import { useProductSelection } from "@/components/catalogo/ProductSelection";
+import { useCommercialProduct } from "@/components/commerce/Catalogue";
 
 const ProductStudio = dynamic(() => import("./ProductStudio"), {
   ssr: false,
@@ -13,16 +15,10 @@ const ProductStudio = dynamic(() => import("./ProductStudio"), {
 
 export function ProductExperience({ product }: { product: Cap }) {
   const [open, setOpen] = useState(false);
-  const [studioVariantColor, setStudioVariantColor] = useState(product.variantes?.[0]?.studioColor);
+  const { sku } = useProductSelection();
+  const current = useCommercialProduct(product);
+  const studioVariantColor = current.variantes?.find(variant => variant.id === sku)?.studioColor;
   const studio = product.studio;
-  useEffect(() => {
-    const update = (event: Event) => {
-      const detail = (event as CustomEvent).detail;
-      if (detail?.productId === product.id) setStudioVariantColor(detail.variant.studioColor);
-    };
-    window.addEventListener("capverse:variant", update);
-    return () => window.removeEventListener("capverse:variant", update);
-  }, [product.id]);
   if (!studio) return <ProductGallery product={product} />;
   return (
     <div className="product-visual">

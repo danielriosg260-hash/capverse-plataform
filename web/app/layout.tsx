@@ -4,6 +4,7 @@ import { RouteArrival } from "@/components/RouteArrival";
 import { CatalogueProvider } from "@/components/commerce/Catalogue";
 import "./globals.css";
 import "./motion.css";
+import "./polish.css";
 
 export const metadata: Metadata = {
   title: "CAPVERSE — Beyond the Cap",

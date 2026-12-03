@@ -3,17 +3,17 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { useFavorites } from "./favorites";
+import { CollectionEmpty } from "./CollectionStates";
 
 export function FavoriteCollection({ entries }: { entries: { id: string; card: ReactNode }[] }) {
   const saved = useFavorites();
   const cards = entries.filter(({ id }) => saved.includes(id));
   return cards.length ? (
-    <ul className="catalog-grid" aria-label="Productos guardados">{cards.map(({ id, card }) => <li key={id}>{card}</li>)}</ul>
+    <><p className="polish-count" role="status">{cards.length} {cards.length === 1 ? "gorra guardada" : "gorras guardadas"} en este navegador</p>
+      <ul className="catalog-grid" aria-label="Productos guardados">{cards.map(({ id, card }) => <li key={id}>{card}</li>)}</ul></>
   ) : (
-    <section className="catalog-empty glass">
-      <h2>Todavía no hay favoritos.</h2>
-      <p>Guarda las gorras que quieras volver a consultar en este navegador.</p>
-      <Link className="action action--primary" href="/catalogo">Explorar catálogo</Link>
-    </section>
+    <CollectionEmpty title="Aún no hay favoritos" action={<Link className="action action--primary" href="/catalogo">Explorar catálogo</Link>}>
+      Toca el corazón de una gorra para guardarla en este navegador.
+    </CollectionEmpty>
   );
 }
