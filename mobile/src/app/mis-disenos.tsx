@@ -227,8 +227,8 @@ export default function SavedDesignsScreen() {
         <View style={styles.note}>
           <Ionicons name="phone-portrait-outline" size={15} color={colors.muted} />
           <AppText variant="detail" style={styles.noteText}>
-            EL RESPALDO EN TU CUENTA LLEGA EN LA FASE 2. NO BORRES LA APLICACIÓN
-            SI QUIERES CONSERVAR ESTOS DISEÑOS.
+            TUS DISEÑOS SE GUARDAN POR CUENTA EN ESTE DISPOSITIVO. NO SE
+            SINCRONIZAN ENTRE DISPOSITIVOS.
           </AppText>
         </View>
       </ScrollView>

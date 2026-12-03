@@ -16,4 +16,8 @@
 - Al probar rutas del export web, el servidor estático debe devolver `index.html` para rutas desconocidas; así Expo Router resuelve el 404 de marca y las rutas profundas.
 - No ejecutar `npm audit fix --force` en un proyecto Expo: puede romper el conjunto de versiones que `expo install` mantiene compatible.
 - Mantener `.env` en `.gitignore`; solo `.env.example` se versiona. Nunca incluir `service_role` ni claves privadas en una app cliente.
-- La recuperación de contraseña con `capverse://cuenta` necesita un development build; en Expo Go se pueden probar login y registro, pero el retorno del deep link no es representativo.
+- Expo Go puede probar el inicio de sesión; la confirmación de registro y la recuperación vuelven por `capverse://cuenta` y requieren development build o APK, no el esquema `exp://` de Expo Go.
+- No desmontar Expo Router al cambiar sesión: el re-montaje de `Stack` reinicia la pestaña activa; cubrir transiciones con una capa bloqueante preserva la navegación y evita mostrar datos de otra cuenta.
+- En PKCE, un callback sin verifier local produce `AuthPKCECodeVerifierMissingError`; mapearlo a enlace inválido/vencido y no exponer el mensaje crudo del proveedor.
+- Para probar recuperación PKCE, generar el verifier al solicitar el correo en el mismo navegador/dispositivo antes de simular la URL de retorno.
+- En Windows, Worklets puede fallar en Ninja cuando el directorio de objeto llega a 260 caracteres; ejecutar todo desde `subst` mezcla raíces C:/W: en codegen. La solución en prueba mantiene codegen en C: y acorta solo el path CMake de Worklets.

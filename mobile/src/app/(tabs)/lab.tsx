@@ -195,8 +195,8 @@ export default function LabScreen() {
         <View style={styles.note}>
           <Ionicons name="phone-portrait-outline" size={16} color={colors.accent} />
           <AppText variant="detail" style={styles.noteText}>
-            LOS DISEÑOS SE GUARDAN LOCALMENTE EN ESTE DISPOSITIVO. LA
-            SINCRONIZACIÓN CON TU CUENTA LLEGA EN LA FASE 2.
+            LOS DISEÑOS SE GUARDAN POR CUENTA EN ESTE DISPOSITIVO. NO SE
+            SINCRONIZAN ENTRE DISPOSITIVOS.
           </AppText>
         </View>
         <View style={styles.bottomSpace} />

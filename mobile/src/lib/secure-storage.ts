@@ -27,35 +27,22 @@ function serial<T>(task: () => Promise<T>): Promise<T> {
 
 const webFallback = {
   async getItem(key: string): Promise<string | null> {
-    try {
-      return globalThis.localStorage?.getItem(key) ?? null;
-    } catch {
-      return null;
-    }
+    return globalThis.localStorage?.getItem(key) ?? null;
   },
   async setItem(key: string, value: string): Promise<void> {
-    try {
-      globalThis.localStorage?.setItem(key, value);
-    } catch {
-      /* Private browsing can reject storage. */
+    if (!globalThis.localStorage) {
+      throw new Error("El almacenamiento del navegador no está disponible.");
     }
+    globalThis.localStorage.setItem(key, value);
   },
   async removeItem(key: string): Promise<void> {
-    try {
-      globalThis.localStorage?.removeItem(key);
-    } catch {
-      /* Ignore unavailable storage. */
-    }
+    globalThis.localStorage?.removeItem(key);
   },
 };
 
 async function rawGet(key: string): Promise<string | null> {
   if (Platform.OS === "web") return webFallback.getItem(key);
-  try {
-    return await SecureStore.getItemAsync(safeKey(key));
-  } catch {
-    return null;
-  }
+  return SecureStore.getItemAsync(safeKey(key));
 }
 
 async function rawSet(key: string, value: string): Promise<void> {
@@ -73,11 +60,7 @@ async function rawRemove(key: string): Promise<void> {
     await webFallback.removeItem(key);
     return;
   }
-  try {
-    await SecureStore.deleteItemAsync(safeKey(key));
-  } catch {
-    /* Deleting a missing key is safe. */
-  }
+  await SecureStore.deleteItemAsync(safeKey(key));
 }
 
 async function readChunkCount(key: string): Promise<number> {

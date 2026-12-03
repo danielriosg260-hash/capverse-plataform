@@ -35,12 +35,12 @@ type Mode = "login" | "register" | "recover";
 const modeCopy: Record<Mode, { title: string; description: string; action: string }> = {
   login: {
     title: "Iniciar sesión",
-    description: "Accede a tu cuenta. Tus favoritos y diseños siguen en este dispositivo.",
+    description: "Accede a tu cuenta. Tus datos locales permanecen separados por cuenta.",
     action: "Entrar",
   },
   register: {
     title: "Crear cuenta",
-    description: "Abre tu cuenta CAPVERSE. El respaldo de diseños llega en la fase 2.",
+    description: "Crea tu cuenta CAPVERSE. Tus diseños y favoritos quedan en este dispositivo por ahora.",
     action: "Registrarme",
   },
   recover: {
@@ -87,8 +87,20 @@ function StatCard({
 
 export default function AccountScreen() {
   const insets = useSafeAreaInsets();
-  const { user, ready, busy, error, notice, signIn, signUp, resetPassword, signOut, clearFeedback } =
-    useAuthStore();
+  const {
+    user,
+    ready,
+    busy,
+    error,
+    notice,
+    recoveryRequired,
+    signIn,
+    signUp,
+    resetPassword,
+    changePassword,
+    signOut,
+    clearFeedback,
+  } = useAuthStore();
   const favorites = useCommerceStore((state) => state.favorites);
   const cart = useCommerceStore((state) => state.cart);
   const designs = useDesignStore((state) => state.designs);
@@ -99,6 +111,10 @@ export default function AccountScreen() {
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [passwordFormOpen, setPasswordFormOpen] = useState(false);
 
   const latestDesign = designs[0];
   const latestCap = useMemo(
@@ -109,20 +125,104 @@ export default function AccountScreen() {
   const copy = modeCopy[mode];
 
   const changeMode = (next: Mode) => {
-    if (next === mode) return;
+    if (next === mode || busy) return;
     haptics.select();
     clearFeedback();
     setMode(next);
     setPassword("");
+    setConfirmPassword("");
   };
 
   const submit = async () => {
     if (busy) return;
     haptics.tap();
     if (mode === "login") await signIn(email, password);
-    else if (mode === "register") await signUp(email, password);
+    else if (mode === "register") await signUp(email, password, confirmPassword);
     else await resetPassword(email);
   };
+
+  const submitPasswordChange = async () => {
+    if (busy) return;
+    haptics.tap();
+    const updated = await changePassword(newPassword, confirmNewPassword);
+    if (updated) {
+      setNewPassword("");
+      setConfirmNewPassword("");
+      setPasswordFormOpen(false);
+    }
+  };
+
+  const submitSignOut = async () => {
+    haptics.warning();
+    await signOut();
+    setEmail("");
+    setPassword("");
+    setConfirmPassword("");
+    setNewPassword("");
+    setConfirmNewPassword("");
+    setPasswordFormOpen(false);
+  };
+
+  const passwordUpdateForm = (
+    <View style={[styles.form, styles.passwordForm]}>
+      <View style={styles.formHead}>
+        <AppText variant="h2">
+          {recoveryRequired ? "Elige una contraseña nueva" : "Cambiar contraseña"}
+        </AppText>
+        <AppText variant="small">
+          Usa al menos 8 caracteres. La sesión seguirá protegida en este dispositivo.
+        </AppText>
+      </View>
+      <Field
+        label="Nueva contraseña"
+        icon="lock-closed-outline"
+        value={newPassword}
+        onChangeText={setNewPassword}
+        placeholder="Mínimo 8 caracteres"
+        secureTextEntry
+        autoCapitalize="none"
+        autoComplete="new-password"
+        textContentType="newPassword"
+        editable={!busy}
+        returnKeyType="next"
+      />
+      <Field
+        label="Confirmar nueva contraseña"
+        icon="lock-closed-outline"
+        value={confirmNewPassword}
+        onChangeText={setConfirmNewPassword}
+        placeholder="Repite la contraseña"
+        secureTextEntry
+        autoCapitalize="none"
+        autoComplete="new-password"
+        textContentType="newPassword"
+        editable={!busy}
+        returnKeyType="done"
+        onSubmitEditing={() => void submitPasswordChange()}
+      />
+      <Button
+        title="Actualizar contraseña"
+        icon="checkmark"
+        onPress={() => void submitPasswordChange()}
+        loading={busy}
+        fullWidth
+      />
+      {!recoveryRequired ? (
+        <Button
+          title="Cancelar"
+          variant="ghost"
+          onPress={() => {
+            setPasswordFormOpen(false);
+            setNewPassword("");
+            setConfirmNewPassword("");
+            clearFeedback();
+          }}
+          disabled={busy}
+          fullWidth
+        />
+      ) : null}
+    </View>
+  );
 
   if (!ready) {
     return (
@@ -193,6 +293,43 @@ export default function AccountScreen() {
                   onPress={() => router.push("/carrito")}
                 />
               </View>
+
+              {recoveryRequired || passwordFormOpen ? (
+                passwordUpdateForm
+              ) : (
+                <Button
+                  title="Cambiar contraseña"
+                  variant="secondary"
+                  icon="lock-closed-outline"
+                  onPress={() => {
+                    clearFeedback();
+                    setPasswordFormOpen(true);
+                  }}
+                  fullWidth
+                  style={styles.passwordButton}
+                />
+              )}
+
+              {error || notice ? (
+                <View
+                  style={styles.feedback}
+                  accessibilityLiveRegion="polite"
+                  accessibilityRole={error ? "alert" : undefined}
+                >
+                  <Ionicons
+                    name={error ? "alert-circle-outline" : "checkmark-circle-outline"}
+                    size={16}
+                    color={error ? colors.danger : colors.accent}
+                  />
+                  <AppText
+                    variant="small"
+                    tone={error ? "danger" : "silver"}
+                    style={styles.feedbackText}
+                  >
+                    {error ?? notice}
+                  </AppText>
+                </View>
+              ) : null}
 
               <View style={styles.section}>
                 <View style={styles.sectionHead}>
@@ -304,7 +441,7 @@ export default function AccountScreen() {
                   <View style={styles.flex}>
                     <AppText variant="bodyStrong">Sincronización</AppText>
                     <AppText variant="small">
-                      El respaldo entre dispositivos llega en la fase 2.
+                      La sincronización entre dispositivos queda para una fase posterior.
                     </AppText>
                   </View>
                 </View>
@@ -314,10 +451,7 @@ export default function AccountScreen() {
                 title="Cerrar sesión"
                 variant="secondary"
                 icon="log-out-outline"
-                onPress={() => {
-                  haptics.warning();
-                  void signOut();
-                }}
+                onPress={() => void submitSignOut()}
                 loading={busy}
                 fullWidth
                 style={styles.signOut}
@@ -412,6 +546,7 @@ export default function AccountScreen() {
                       autoCapitalize="none"
                       autoComplete="email"
                       textContentType="emailAddress"
+                      editable={!busy}
                       returnKeyType="next"
                     />
                     {mode !== "recover" ? (
@@ -426,6 +561,23 @@ export default function AccountScreen() {
                         autoComplete={mode === "register" ? "new-password" : "current-password"}
                         textContentType={mode === "register" ? "newPassword" : "password"}
                         hint={mode === "register" ? "Mínimo 8 caracteres." : undefined}
+                        editable={!busy}
+                        returnKeyType="done"
+                        onSubmitEditing={() => void submit()}
+                      />
+                    ) : null}
+                    {mode === "register" ? (
+                      <Field
+                        label="Confirmar contraseña"
+                        icon="lock-closed-outline"
+                        value={confirmPassword}
+                        onChangeText={setConfirmPassword}
+                        placeholder="Repite tu contraseña"
+                        secureTextEntry
+                        autoCapitalize="none"
+                        autoComplete="new-password"
+                        textContentType="newPassword"
+                        editable={!busy}
                         returnKeyType="done"
                         onSubmitEditing={() => void submit()}
                       />
@@ -673,6 +825,16 @@ const styles = StyleSheet.create({
   },
   signOut: {
     marginTop: spacing.xl,
+  },
+  passwordButton: {
+    marginTop: spacing.md,
+  },
+  passwordForm: {
+    padding: spacing.md,
+    borderRadius: radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+    backgroundColor: "rgba(255,255,255,0.025)",
   },
   authHero: {
     height: 230,

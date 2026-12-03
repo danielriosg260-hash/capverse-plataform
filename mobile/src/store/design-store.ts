@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { SavedDesign } from "@/types/design";
+import { accountScopedStorage } from "@/store/account-storage";
 
 const MAX_DESIGNS = 40;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -44,6 +44,7 @@ type DesignDraft = Omit<SavedDesign, "id" | "createdAt" | "updatedAt">;
 
 interface DesignState {
   designs: SavedDesign[];
+  resetAccountData: () => void;
   saveDesign: (draft: DesignDraft, id?: string) => string;
   duplicateDesign: (id: string) => string | null;
   deleteDesign: (id: string) => void;
@@ -54,6 +55,7 @@ export const useDesignStore = create<DesignState>()(
   persist(
     (set, get) => ({
       designs: [],
+      resetAccountData: () => set({ designs: [] }),
       saveDesign: (draft, id) => {
         const now = new Date().toISOString();
         const existing = id ? get().designs.find((design) => design.id === id) : undefined;
@@ -93,7 +95,7 @@ export const useDesignStore = create<DesignState>()(
     {
       name: "capverse-designs-v1",
       version: 1,
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => accountScopedStorage),
       partialize: (state) => ({ designs: state.designs }),
       merge: (persisted, current) => {
         const source = isRecord(persisted) ? persisted : {};
@@ -105,6 +107,7 @@ export const useDesignStore = create<DesignState>()(
           : [];
         return { ...current, designs };
       },
+      skipHydration: true,
     },
   ),
 );

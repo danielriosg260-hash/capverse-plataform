@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { findVariant } from "@/features/catalogue/caps";
+import { accountScopedStorage } from "@/store/account-storage";
 
 type Cart = Record<string, number>;
 
@@ -33,6 +33,7 @@ interface CommerceState {
   setQuantity: (sku: string, quantity: number) => void;
   removeFromCart: (sku: string) => void;
   clearCart: () => void;
+  resetAccountData: () => void;
   toggleFavorite: (productId: string) => boolean;
   isFavorite: (productId: string) => boolean;
   clearFavorites: () => void;
@@ -70,6 +71,7 @@ export const useCommerceStore = create<CommerceState>()(
         });
       },
       clearCart: () => set({ cart: emptyCart }),
+      resetAccountData: () => set({ cart: emptyCart, favorites: [] }),
       toggleFavorite: (productId) => {
         const exists = get().favorites.includes(productId);
         set((state) => ({
@@ -85,7 +87,7 @@ export const useCommerceStore = create<CommerceState>()(
     {
       name: "capverse-commerce-v1",
       version: 1,
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => accountScopedStorage),
       partialize: (state) => ({ cart: state.cart, favorites: state.favorites }),
       merge: (persisted, current) => {
         const source = isRecord(persisted) ? persisted : {};
@@ -95,6 +97,7 @@ export const useCommerceStore = create<CommerceState>()(
           favorites: sanitizeFavorites(source.favorites),
         };
       },
+      skipHydration: true,
     },
   ),
 );

@@ -56,7 +56,9 @@ EXPO_PUBLIC_DROP_AT=2026-12-12T18:00:00-05:00
 - Sin variables, la app arranca en **modo local**: catálogo incluido, favoritos, carrito y diseños en el dispositivo.
 - Con variables, el catálogo consulta la RPC pública `capverse_catalogue`. Si falla o el contrato no coincide, conserva el catálogo e imágenes locales únicamente para explorar; nunca confirma ni autoriza compras sin stock remoto válido.
 - Nunca uses `service_role`, claves secretas ni credenciales privadas en la app.
-- La recuperación de contraseña usa el deep link `capverse://cuenta`. En Expo Go conviene probar login y registro; el retorno del correo de recuperación requiere un development build con el esquema `capverse`.
+- La confirmación de registro y la recuperación usan el deep link nativo `capverse://cuenta`; debe estar permitido en Supabase Authentication → URL Configuration → Redirect URLs. No se cambia la configuración remota desde esta app.
+- Expo Go permite probar inicio de sesión, pero no puede completar de forma fiable los enlaces con esquema `capverse`; confirmación y recuperación requieren development build o APK independiente.
+- Se instaló `expo-dev-client` para la build local Android. El progreso, el error de CMake/Worklets en Windows y los comandos para retomarla están en [`MOBILE-COMPLETION.md`](MOBILE-COMPLETION.md); la build aún no está instalada.
 
 ## Rutas
 
@@ -68,7 +70,7 @@ EXPO_PUBLIC_DROP_AT=2026-12-12T18:00:00-05:00
 | `/lab` | Entrada al Custom Lab, último diseño y selección de silueta |
 | `/personalizar/[slug]` | Estudio táctil: acabado, bordado, hilo, parche, giro y pinch |
 | `/favoritos` | Favoritos locales |
-| `/cuenta` | Login, registro, recuperación y sesión Supabase |
+| `/cuenta` | Member Hub, login, registro, confirmación, recuperación y cambio de contraseña Supabase |
 | `/carrito` | Bolsa local con cantidades, subtotal y aviso de fase 2 |
 | `/mis-disenos` | Diseños guardados: editar, duplicar, compartir y eliminar |
 | `/probador` | Probador 2D con maniquí, selección de gorra, pan, pinch y doble toque |
@@ -102,8 +104,8 @@ mobile/
 
 - **Catálogo:** seis productos y dieciocho variantes, espejo del contrato web. Las imágenes viven en `assets/images/` para que Expo Go no dependa de la web.
 - **Stock remoto:** una variante solo se puede añadir a la bolsa cuando la RPC responde con `disponible === true` y un entero de stock positivo suficiente. Stock cero, desconocido/inválido, desconexión o catálogo local bloquean esa acción.
-- **Carrito, favoritos y diseños:** Zustand con AsyncStorage, con sanitización al rehidratar y límites de cantidad/diseños.
-- **Sesión:** Supabase Auth con SecureStore fragmentado en Android/iOS y `localStorage` en web. No se escriben perfiles, pedidos ni diseños en la base de datos.
+- **Carrito, favoritos y diseños:** Zustand con AsyncStorage, sanitización y separación por usuario Supabase; el espacio anterior sin sesión se conserva como invitado. No se sincronizan entre dispositivos.
+- **Sesión:** Supabase Auth con SecureStore fragmentado en Android/iOS y `localStorage` solo para Expo Web. El flujo PKCE y la renovación de sesión se procesan explícitamente. No se escriben perfiles, pedidos ni diseños en la base de datos.
 - **Movimiento reducido:** los efectos de entrada y ambientación respetan la preferencia del sistema.
 - **Accesibilidad:** etiquetas en español, roles y estados en controles, áreas táctiles de al menos 42–46 px y textos con contraste alto.
 
@@ -118,7 +120,7 @@ mobile/
 7. En **Mis diseños**, edita, duplica, comparte o elimina el diseño.
 8. En **Probador**, arrastra y pellizca la gorra, usa doble toque para centrar y aplica un diseño guardado.
 9. Abre el menú superior: prueba **Editorial**, **CAP DASH**, la háptica y **Repetir bienvenida**.
-10. En **Cuenta**, si configuraste Supabase, prueba login, registro y recuperación. Sin credenciales debe mostrarse el modo local sin romper el resto de la app.
+10. En **Cuenta**, prueba inicio de sesión en Expo Go. Para terminar confirmación de correo o recuperación, usa una development build/APK con `capverse://cuenta` permitido en Supabase.
 
 ## Límites de la fase 1
 
@@ -128,6 +130,16 @@ mobile/
 - El probador es una composición táctil 2D, no un maniquí 3D.
 - La autenticación real depende de las variables públicas y de la configuración de correo/RLS del proyecto.
 - `npm install` reportó 3 vulnerabilidades moderadas en dependencias de desarrollo. No se aplicó `npm audit fix --force` para no romper las versiones compatibles con SDK 58.
+
+## Fase 2.2 — autenticación móvil
+
+- La app usa el mismo `EXPO_PUBLIC_SUPABASE_URL` y publishable/anon key públicos que CAPVERSE Web; no contiene `service_role`.
+- Login, registro con confirmación, recuperación, cambio de contraseña, cierre local, restauración y renovación de sesión están implementados. Los enlaces PKCE se intercambian manualmente; se aceptan callbacks `code`, `token_hash` y sesiones de fragmento, y se limpia la URL al volver a `/cuenta`.
+- Los mensajes de Auth se clasifican en español sin presentar textos del proveedor. Los formularios validan correo, longitud/coincidencia de contraseñas y bloquean solicitudes mientras hay una operación activa.
+- Carrito, favoritos y diseños se guardan por ID de usuario en el dispositivo; el estado no asociado a una sesión se conserva en un espacio de invitado. No hay sincronización remota ni escrituras personales a Supabase.
+- La validación de esta entrega es local/simulada; no se usó una cuenta real ni se envió correo. Para prueba real, Supabase debe permitir exactamente `capverse://cuenta` en Redirect URLs: es el destino de confirmación y recuperación de Mobile. Esa configuración y la prueba con un buzón propio quedan pendientes de la intervención del usuario.
+- Expo Go puede validar login, pero no demuestra la apertura del esquema `capverse`. Se requiere development build o APK independiente para validar confirmación, recuperación y enlaces en dispositivo.
+- El export Android produce el bundle JS/activos de Expo, no un APK firmado. Firma, instalación en teléfono y prueba física siguen pendientes.
 
 ## Comandos de validación
 

@@ -87,9 +87,78 @@ La evidencia visual está en `docs/screenshots/` (inicio, catálogo, Custom Lab,
 
 ## Continuidad para fase 2
 
-1. Configurar variables públicas y probar el flujo completo de Supabase Auth en dispositivo.
+1. Completar la prueba real de Auth con correo propio en development build/APK y Redirect URL autorizada.
 2. Definir el esquema de sincronización de diseños y favoritos con resolución de conflictos.
 3. Implementar checkout con cotización, reserva de stock y creación de pedido en una transacción del servidor.
 4. Evaluar el probador 3D nativo reutilizando el `CapModel` de la web.
 5. Diseñar la jugabilidad de CAP DASH y sus recompensas antes de conectar la economía de la colección.
 6. Generar un development build/EAS para verificar deep links, splash nativo y firma.
+
+## Fase 2.2 — autenticación móvil
+
+### Implementado
+
+- Login y registro de cuentas del mismo proyecto Supabase que usa Web, con confirmación por correo.
+- Recuperación y cambio de contraseña, cierre de sesión local, restauración de sesión y renovación automática de tokens de Supabase.
+- Persistencia con SecureStore nativo (fragmentada para respetar el límite de tamaño) y `localStorage` únicamente en Expo Web.
+- Manejo explícito de callbacks PKCE, `token_hash` y fragmentos de sesión; la URL de callback se limita a `/cuenta` y al origen web actual o al esquema nativo `capverse`.
+- Datos locales separados por ID de usuario y espacio invitado, conservando el estado existente sin asignarlo a otra cuenta.
+- Validaciones, mensajes en español, estados de solicitud, bloqueo de envíos simultáneos y mensajes seguros para sesión inválida, enlace vencido y errores del proveedor.
+- El Member Hub, navegación, animaciones y funcionalidades existentes permanecen disponibles. Los cambios se limitaron a `mobile/`; `web/` y configuración remota de Supabase no se tocaron.
+
+### Comprobaciones automatizadas y simuladas
+
+| Comprobación | Resultado |
+| --- | --- |
+| `npm run typecheck` | Correcto; sin errores |
+| `npm run lint` | Correcto; sin errores ni advertencias |
+| `npm run doctor` | Correcto; Expo Doctor `20/20` |
+| `npm run test:auth` | Correcto; 7 pruebas de parser y clasificación de errores |
+| `npm run export:android` | Correcto; 1.875 módulos, bundle Hermes Android de 5,3 MB. Es un export, no un APK firmado |
+| `npm run export:web` | Correcto; 1.583 módulos y 18 bundles web |
+| Navegador con Auth interceptado | Registro, recuperación, cambio de contraseña, manejo de formularios, callback PKCE de recuperación y aislamiento entre cuentas y espacio invitado comprobados con respuestas ficticias; no se contactó Auth real para estas pruebas |
+
+El callback de recuperación simulado se probó después de generar un verifier en el mismo navegador: se observó una solicitud ficticia a `/auth/v1/token` y la pantalla de cambio de contraseña. El callback no valida la configuración real de Supabase, el envío del correo, SecureStore en un teléfono ni la apertura de enlaces del sistema operativo.
+
+### Pruebas reales pendientes
+
+- Autorizar la URL exacta `capverse://cuenta` en **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs**. Es el retorno nativo para confirmación de registro y recuperación; no se requiere wildcard ni cambiar `Site URL`. Mobile no modificó esta configuración.
+- Probar login con una cuenta Web existente, correo de confirmación y recuperación usando un buzón propio en development build/APK. No compartir contraseñas, tokens ni enlaces en el chat.
+- Verificar apertura de deep links, renovación/restauración con SecureStore y sesión expirada en Android/iOS. Expo Go y el export Android no sustituyen esa prueba nativa.
+- Probar el flujo contra el proyecto Supabase real. Las llamadas del navegador durante las pruebas de Auth fueron simuladas, por lo que la integración remota no se declara validada.
+
+### Continuidad: development build Android local — 3 dic 2026
+
+- `app.json` mantiene `scheme: "capverse"` y el package Android `com.capverse.mobile`. La configuración resuelta confirma esos valores; el `AndroidManifest.xml` generado tiene un filtro `VIEW` con categorías `DEFAULT` y `BROWSABLE` para `capverse` (además del esquema de desarrollo Expo).
+- Se añadió `expo-dev-client@58.0.22`, compatible con SDK 58. `npx expo prebuild --clean --platform android` generó el proyecto nativo local ignorado por Git. No se usó EAS ni un servicio de pago. Expo Doctor pasó `20/20`.
+- El AVD existente `Pixel_9_pro_xl` (Android API 37, `emulator-5554`) inició, pero actualmente `adb devices` no muestra un dispositivo conectado.
+- Primer build: `npx expo run:android --device emulator-5554` descargó Gradle, NDK, Build Tools y CMake, pero falló en `:react-native-worklets:buildCMakeDebug[x86_64][worklets]` con: `ninja: error: mkdir(CMakeFiles/worklets.dir/C_/Users/Tecnoparque/proyectos/CAPVERSE-PLATFORM/mobile/node_modules/react-native-worklets/Common/cpp/worklets): No such file or directory`.
+- El directorio de objetos calculado llegó a 260 caracteres. La causa probable es el límite de ruta de Windows en Ninja/CMake; no es un error de Auth ni de `app.json`.
+- Intentar ejecutar todo desde el alias `W:\mobile` evitó la ruta larga, pero falló el codegen porque mezcló raíces: `W:\mobile\node_modules\@react-native\codegen\...` y `C:\Users\Tecnoparque\proyectos\CAPVERSE-PLATFORM\mobile\node_modules\@react-native-async-storage\async-storage\android`. No repetir esa variante sin mantener una sola raíz de codegen.
+- `CMAKE_OBJECT_PATH_MAX=220` no acortó la ruta del objeto: CMake advirtió que el objeto no cabía bajo el límite y Ninja volvió a fallar con el mismo `mkdir`.
+- **Solución en curso, no verificada:** conservar Gradle/codegen en `C:\...` y redirigir solo el `CMakeLists.txt` de `react-native-worklets` al alias corto `W:\mobile\node_modules\react-native-worklets\android\CMakeLists.txt` mediante el init script local [`devbuild-short-worklets.init.gradle`](devbuild-short-worklets.init.gradle). La compilación que debía probar este ajuste fue interrumpida por el usuario; no se inició otra. No afirmar que el APK está listo.
+
+Para retomar, confirmar o recrear el alias y arrancar el mismo AVD:
+
+```powershell
+if (-not (Test-Path W:\)) { subst W: C:\Users\Tecnoparque\proyectos\CAPVERSE-PLATFORM }
+emulator -avd Pixel_9_pro_xl -no-boot-anim -no-audio
+adb wait-for-device
+adb devices -l
+```
+
+Cuando el AVD esté listo, probar la solución pendiente con este comando local (sin EAS):
+
+```powershell
+Set-Location C:\Users\Tecnoparque\proyectos\CAPVERSE-PLATFORM\mobile\android
+.\gradlew.bat clean app:installDebug -x lint -x test --configure-on-demand --build-cache -PreactNativeDevServerPort=8081 -PreactNativeArchitectures=x86_64 -I ..\devbuild-short-worklets.init.gradle
+```
+
+Si instala correctamente, arrancar el servidor Metro para el dev client y abrir CAPVERSE en el emulador:
+
+```powershell
+Set-Location C:\Users\Tecnoparque\proyectos\CAPVERSE-PLATFORM\mobile
+npx expo start --dev-client
+```
+
+La autenticación real sigue pendiente: el usuario configura `capverse://cuenta` en Supabase y debe probar login, confirmación y recuperación en el emulador, con el correo abierto en el mismo dispositivo. No compartir contraseñas, tokens ni enlaces. No se hicieron cambios remotos, y siguen prohibidos commit y push hasta revisión.

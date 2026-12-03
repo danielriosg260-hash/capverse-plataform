@@ -10,6 +10,7 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(env.supabaseUrl, env.supabaseKey, {
       auth: {
         storage: secureStorage,
+        flowType: "pkce",
         autoRefreshToken: true,
         persistSession: true,
         detectSessionInUrl: false,
@@ -29,4 +30,5 @@ if (supabase) {
     }
   };
   AppState.addEventListener("change", handleAppState);
+  if (AppState.currentState === "active") supabase.auth.startAutoRefresh();
 }
