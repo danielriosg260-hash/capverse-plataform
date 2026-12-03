@@ -75,6 +75,16 @@ La evidencia visual está en `docs/screenshots/` (inicio, catálogo, Custom Lab,
 - **Dependencias.** `npm install` reportó 3 vulnerabilidades moderadas; no se aplicó una corrección forzada para no alterar versiones compatibles con Expo 58.
 - **Firma y tiendas.** No se generaron builds EAS, credenciales de firma ni metadatos de App Store/Play Store.
 
+## Fase 2.1 — catálogo e inventario móvil
+
+- La app consulta `capverse_catalogue` en el mismo proyecto Supabase usando únicamente la URL y publishable key públicas existentes.
+- La respuesta se valida contra los seis productos y dieciocho SKU; precios, colores, nombres y stock provienen del RPC. Los nombres que coinciden exactamente con las semillas se reparan si llegan con codificación histórica incorrecta.
+- Las imágenes comerciales por variante permanecen empaquetadas desde los activos editoriales existentes; cambiar el swatch actualiza la imagen de la ficha.
+- El catálogo incluido y sus imágenes permiten navegar sin conexión, pero no habilitan añadir a la bolsa. Se exige inventario remoto confirmado, `disponible === true` y stock entero suficiente.
+- La pantalla comunica desconexión, error de servicio/contrato y configuración ausente, y ofrece reintento además de pull-to-refresh.
+- En la consulta real usada para validar esta fase, el RPC devolvió 6 productos y 18 variantes; las 18 tenían stock 0 y `disponible: false`, por lo que todas permanecen no comprables. No se alteró el inventario.
+- Checkout, creación de pedidos y reserva de stock siguen pendientes y no forman parte de esta fase.
+
 ## Continuidad para fase 2
 
 1. Configurar variables públicas y probar el flujo completo de Supabase Auth en dispositivo.

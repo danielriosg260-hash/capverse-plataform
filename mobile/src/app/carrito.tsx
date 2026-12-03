@@ -13,6 +13,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { IconButton } from "@/components/ui/IconButton";
 import { PressableScale } from "@/components/ui/PressableScale";
 import { useCatalogue } from "@/features/catalogue/CatalogueProvider";
+import { hasConfirmedStock } from "@/features/catalogue/inventory";
 import { useCommerceStore, cartCount } from "@/store/commerce-store";
 import { useAppStore } from "@/store/app-store";
 import { formatPrice } from "@/lib/format";
@@ -104,7 +105,7 @@ export default function CartScreen() {
           >
             <View style={styles.countRow}>
               <AppText variant="detail" style={styles.count}>
-                {count} {count === 1 ? "PIEZA" : "PIEZAS"} · {source === "remote" ? "INVENTARIO EN VIVO" : "CATÁLOGO LOCAL"}
+                {count} {count === 1 ? "PIEZA" : "PIEZAS"} · {source === "remote" ? "INVENTARIO EN VIVO" : "DISPONIBILIDAD SIN CONFIRMAR"}
               </AppText>
               <Badge label="SIN COBRO" tone="outline" />
             </View>
@@ -112,7 +113,7 @@ export default function CartScreen() {
             <View style={styles.list}>
               {entries.map(({ cap, variant, sku, quantity }) => {
                 const unit = variant.unitPriceCop ?? cap.precio;
-                const unavailable = source === "remote" && (!variant.disponible || (variant.stock ?? 0) < quantity);
+                const unavailable = !hasConfirmedStock(source, variant, quantity);
                 return (
                   <View key={sku} style={styles.item}>
                     <PressableScale
@@ -127,7 +128,7 @@ export default function CartScreen() {
                         colors={["#171B13", "#0A0C09"]}
                         style={StyleSheet.absoluteFill}
                       />
-                      <Image source={cap.localImage} style={styles.image} contentFit="contain" />
+                      <Image source={variant.localImage} style={styles.image} contentFit="contain" />
                     </PressableScale>
 
                     <View style={styles.itemBody}>
@@ -159,7 +160,11 @@ export default function CartScreen() {
 
                       {unavailable ? (
                         <AppText variant="detail" tone="warning" style={styles.stockNote}>
-                          {variant.stock ? `Solo ${variant.stock} disponibles` : "Agotada en el inventario"}
+                          {source === "remote" && variant.stock === 0
+                            ? "Agotada en el inventario"
+                            : source === "remote" && Number.isSafeInteger(variant.stock)
+                              ? `Solo ${variant.stock} disponibles`
+                              : "Disponibilidad no confirmada; no puedes comprar esta pieza"}
                         </AppText>
                       ) : null}
 

@@ -54,7 +54,7 @@ EXPO_PUBLIC_DROP_AT=2026-12-12T18:00:00-05:00
 ```
 
 - Sin variables, la app arranca en **modo local**: catálogo incluido, favoritos, carrito y diseños en el dispositivo.
-- Con variables, el catálogo intenta leer la RPC pública `capverse_catalogue`. Si falla o el contrato no coincide, vuelve al catálogo incluido y conserva las imágenes empaquetadas.
+- Con variables, el catálogo consulta la RPC pública `capverse_catalogue`. Si falla o el contrato no coincide, conserva el catálogo e imágenes locales únicamente para explorar; nunca confirma ni autoriza compras sin stock remoto válido.
 - Nunca uses `service_role`, claves secretas ni credenciales privadas en la app.
 - La recuperación de contraseña usa el deep link `capverse://cuenta`. En Expo Go conviene probar login y registro; el retorno del correo de recuperación requiere un development build con el esquema `capverse`.
 
@@ -64,7 +64,7 @@ EXPO_PUBLIC_DROP_AT=2026-12-12T18:00:00-05:00
 | --- | --- |
 | `/` | Inicio cinematográfico con hero parallax, marquee, rail de producto, manifiesto y teaser CAP DASH |
 | `/catalogo` | Catálogo con búsqueda, filtros por silueta, orden y favoritos |
-| `/producto/[slug]` | Ficha con imagen parallax, variantes, stock remoto y añadir a la bolsa |
+| `/producto/[slug]` | Ficha con imagen por variante, stock remoto y añadir a la bolsa solo con inventario confirmado |
 | `/lab` | Entrada al Custom Lab, último diseño y selección de silueta |
 | `/personalizar/[slug]` | Estudio táctil: acabado, bordado, hilo, parche, giro y pinch |
 | `/favoritos` | Favoritos locales |
@@ -101,7 +101,7 @@ mobile/
 ### Datos y persistencia
 
 - **Catálogo:** seis productos y dieciocho variantes, espejo del contrato web. Las imágenes viven en `assets/images/` para que Expo Go no dependa de la web.
-- **Stock remoto:** si la RPC responde, una variante solo es comprable cuando `disponible && stock > 0`. El catálogo local de fase 1 permite probar el flujo sin inventario remoto.
+- **Stock remoto:** una variante solo se puede añadir a la bolsa cuando la RPC responde con `disponible === true` y un entero de stock positivo suficiente. Stock cero, desconocido/inválido, desconexión o catálogo local bloquean esa acción.
 - **Carrito, favoritos y diseños:** Zustand con AsyncStorage, con sanitización al rehidratar y límites de cantidad/diseños.
 - **Sesión:** Supabase Auth con SecureStore fragmentado en Android/iOS y `localStorage` en web. No se escriben perfiles, pedidos ni diseños en la base de datos.
 - **Movimiento reducido:** los efectos de entrada y ambientación respetan la preferencia del sistema.

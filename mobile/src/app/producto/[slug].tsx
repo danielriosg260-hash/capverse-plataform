@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/Button";
 import { PressableScale } from "@/components/ui/PressableScale";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useCatalogue, useProduct } from "@/features/catalogue/CatalogueProvider";
+import { hasConfirmedStock } from "@/features/catalogue/inventory";
 import { formatPrice } from "@/lib/format";
 import { haptics } from "@/lib/haptics";
 import { useCommerceStore } from "@/store/commerce-store";
@@ -34,7 +35,7 @@ const details = (values: { label: string; value: string }[]) => values;
 export default function ProductScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const cap = useProduct(slug);
-  const { source } = useCatalogue();
+  const { source, loading, refresh } = useCatalogue();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const scrollY = useSharedValue(0);
@@ -81,9 +82,16 @@ export default function ProductScreen() {
     );
   }
 
-  const available = selected?.disponible ?? false;
-  const lowStock =
-    source === "remote" && selected?.stock !== undefined && selected.stock > 0 && selected.stock < 4;
+  const available = hasConfirmedStock(source, selected);
+  const lowStock = available && selected?.stock !== undefined && selected.stock < 4;
+  const stockStatus =
+    source !== "remote"
+      ? "SIN CONFIRMAR"
+      : available
+        ? "DISPONIBLE"
+        : selected?.stock === 0
+          ? "AGOTADO"
+          : "NO DISPONIBLE";
   const stageHeight = Math.min(width * 0.92, 420);
 
   return (
@@ -108,7 +116,7 @@ export default function ProductScreen() {
             <View style={styles.stageGlow} />
             <View style={styles.stageRing} />
             <Image
-              source={cap.localImage}
+              source={selected?.localImage ?? cap.localImage}
               style={styles.stageImage}
               contentFit="contain"
               transition={300}
@@ -123,7 +131,7 @@ export default function ProductScreen() {
             pointerEvents="none"
           />
           <View style={styles.stageTop}>
-            <Badge label={available ? "DISPONIBLE" : "AGOTADO"} tone={available ? "accent" : "muted"} />
+            <Badge label={stockStatus} tone={available ? "accent" : "muted"} />
             <Badge label={cap.edicion} tone="outline" />
           </View>
           <View style={styles.stageBottom}>
@@ -185,21 +193,18 @@ export default function ProductScreen() {
           <View style={styles.swatches}>
             {cap.variantes.map((variant) => {
               const active = variant.id === selected?.id;
-              const disabled = !variant.disponible;
+              const purchasable = hasConfirmedStock(source, variant);
+              const outOfStock = source === "remote" && variant.stock === 0;
               return (
                 <PressableScale
                   key={variant.id}
                   onPress={() => {
-                    if (disabled) {
-                      haptics.warning();
-                      return;
-                    }
                     haptics.select();
                     setSelectedId(variant.id);
                   }}
-                  accessibilityLabel={`${variant.nombre}${disabled ? ", agotada" : ""}`}
-                  accessibilityState={{ selected: active, disabled }}
-                  style={[styles.swatch, active && styles.swatchActive, disabled && styles.swatchDisabled]}
+                  accessibilityLabel={`${variant.nombre}${outOfStock ? ", agotada" : !purchasable ? ", disponibilidad sin confirmar" : ""}`}
+                  accessibilityState={{ selected: active }}
+                  style={[styles.swatch, active && styles.swatchActive, !purchasable && !active && styles.swatchDisabled]}
                 >
                   <View style={[styles.swatchDot, { backgroundColor: variant.hex }]} />
                   <AppText
@@ -222,6 +227,34 @@ export default function ProductScreen() {
                 Solo quedan {selected?.stock} unidades de esta variante.
               </AppText>
             </View>
+          ) : null}
+          {source === "remote" && selected?.stock === 0 ? (
+            <View style={styles.stockNote}>
+              <Ionicons name="close-circle-outline" size={14} color={colors.warning} />
+              <AppText variant="small" tone="warning">
+                Esta variante no tiene unidades disponibles.
+              </AppText>
+            </View>
+          ) : null}
+          {source !== "remote" ? (
+            <View style={styles.stockNote}>
+              <Ionicons name="cloud-offline-outline" size={14} color={colors.warning} />
+              <AppText variant="small" tone="warning">
+                La disponibilidad debe confirmarse en Supabase antes de comprar.
+              </AppText>
+            </View>
+          ) : null}
+          {source !== "remote" && !loading ? (
+            <PressableScale
+              onPress={() => void refresh()}
+              accessibilityLabel="Reintentar consulta de inventario"
+              style={styles.retry}
+            >
+              <Ionicons name="refresh-outline" size={14} color={colors.accent} />
+              <AppText variant="detail" tone="accent">
+                REINTENTAR CONSULTA
+              </AppText>
+            </PressableScale>
           ) : null}
 
           <View style={styles.customCard}>
@@ -276,7 +309,7 @@ export default function ProductScreen() {
             <AppText variant="detail" style={styles.noteText}>
               {source === "remote"
                 ? "DISPONIBILIDAD CONFIRMADA CONTRA EL INVENTARIO REMOTO DE CAPVERSE."
-                : "CATÁLOGO LOCAL DE FASE 1. LA DISPONIBILIDAD SE CONFIRMA AL CONECTAR SUPABASE."}
+                : "CATÁLOGO LOCAL SOLO PARA EXPLORAR. INVENTARIO Y COMPRA NO CONFIRMADOS."}
             </AppText>
           </View>
         </View>
@@ -293,11 +326,11 @@ export default function ProductScreen() {
             </AppText>
           </View>
           <Button
-            title={available ? "Añadir a la bolsa" : "Agotada"}
+            title={available ? "Añadir a la bolsa" : stockStatus}
             icon={available ? "bag-add-outline" : "close-circle-outline"}
             disabled={!available}
             onPress={() => {
-              if (!selected) return;
+              if (!selected || !hasConfirmedStock(source, selected)) return;
               addToCart(selected.id);
               haptics.success();
               showToast(`${cap.nombre} · ${selected.nombre} añadida a la bolsa`);
@@ -496,6 +529,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     paddingVertical: 2,
+  },
+  retry: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: spacing.xs,
+    minHeight: 42,
   },
   customCard: {
     flexDirection: "row",

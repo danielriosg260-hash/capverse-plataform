@@ -58,7 +58,7 @@ function FilterChip({
 }
 
 export default function CatalogueScreen() {
-  const { products, source, loading, error, checkedAt, refresh } = useCatalogue();
+  const { products, source, loading, error, failure, checkedAt, refresh } = useCatalogue();
   const { width } = useWindowDimensions();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("Todas");
@@ -165,14 +165,30 @@ export default function CatalogueScreen() {
             ? "ACTUALIZANDO INVENTARIO…"
             : source === "remote"
               ? `INVENTARIO REMOTO${checkedAt ? ` · ${new Date(checkedAt).toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" })}` : ""}`
-              : source === "fallback"
-                ? "INVENTARIO LOCAL · SIN CONEXIÓN REMOTA"
-                : "CATÁLOGO LOCAL · SUPABASE OPCIONAL"}
+              : failure === "connection"
+                ? "SIN CONEXIÓN · INVENTARIO NO CONFIRMADO"
+                : failure === "service"
+                  ? "ERROR DE SUPABASE · INVENTARIO NO CONFIRMADO"
+                  : failure === "contract"
+                    ? "CATÁLOGO INVÁLIDO · INVENTARIO NO CONFIRMADO"
+                    : "CATÁLOGO LOCAL · INVENTARIO NO CONFIRMADO"}
         </AppText>
         {error ? (
           <AppText variant="detail" tone="warning" numberOfLines={1} style={styles.error}>
             {error}
           </AppText>
+        ) : null}
+        {error && !loading ? (
+          <PressableScale
+            onPress={() => void refresh()}
+            accessibilityLabel="Reintentar consulta de inventario"
+            style={styles.retry}
+          >
+            <Ionicons name="refresh-outline" size={14} color={colors.accent} />
+            <AppText variant="detail" tone="accent">
+              REINTENTAR
+            </AppText>
+          </PressableScale>
         ) : null}
       </View>
     </View>
@@ -345,6 +361,13 @@ const styles = StyleSheet.create({
   error: {
     fontSize: 8,
     letterSpacing: 0.4,
+  },
+  retry: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: spacing.xs,
+    minHeight: 42,
   },
   footerSpace: {
     height: 120,

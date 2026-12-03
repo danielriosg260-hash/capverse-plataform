@@ -2,13 +2,17 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from "react";
 import { caps } from "@/features/catalogue/caps";
 import { loadCatalogue } from "@/features/catalogue/remote";
+import type { CatalogueResult } from "@/features/catalogue/remote";
 import type { Cap, CatalogueSource } from "@/types/cap";
+
+type CatalogueFailure = CatalogueResult["failure"];
 
 interface CatalogueContextValue {
   products: Cap[];
   source: CatalogueSource;
   loading: boolean;
   error: string | null;
+  failure: CatalogueFailure;
   checkedAt: string | null;
   refresh: () => Promise<void>;
 }
@@ -21,12 +25,14 @@ export function CatalogueProvider({ children }: { children: ReactNode }) {
     source: CatalogueSource;
     loading: boolean;
     error: string | null;
+    failure: CatalogueFailure;
     checkedAt: string | null;
   }>({
     products: caps,
     source: "local",
     loading: true,
     error: null,
+    failure: null,
     checkedAt: null,
   });
   const mounted = useRef(true);
@@ -49,7 +55,17 @@ export function CatalogueProvider({ children }: { children: ReactNode }) {
       products: result.products,
       source: result.source,
       loading: false,
-      error: result.source === "fallback" ? "No pudimos consultar el inventario remoto." : null,
+      error:
+        result.failure === "connection"
+          ? "Sin conexión con Supabase; el inventario no está confirmado."
+          : result.failure === "service"
+            ? "Supabase no pudo responder la consulta de inventario."
+            : result.failure === "contract"
+              ? "La respuesta del catálogo no coincide con los datos esperados."
+              : result.failure === "unconfigured"
+                ? "Supabase no está configurado; solo puedes explorar el catálogo."
+                : null,
+      failure: result.failure,
       checkedAt: result.checkedAt,
     });
   }, []);

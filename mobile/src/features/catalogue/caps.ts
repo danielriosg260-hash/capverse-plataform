@@ -4,6 +4,18 @@ import urban003 from "../../../assets/images/urban-003.webp";
 import urban004 from "../../../assets/images/urban-004.webp";
 import urban005 from "../../../assets/images/urban-005.webp";
 import urban006 from "../../../assets/images/urban-006.webp";
+import urban001Carbon from "../../../assets/images/urban-cap-classic-1a1a1a.png";
+import urban001Pizarra from "../../../assets/images/urban-cap-classic-2a2a2a.png";
+import urban002Carbon from "../../../assets/images/luxury-mesh-pro-151515.png";
+import urban002Grafito from "../../../assets/images/luxury-mesh-pro-252525.png";
+import urban003Ahumado from "../../../assets/images/midnight-shadow-0f0f0f.png";
+import urban003Carbon from "../../../assets/images/midnight-shadow-1a1a1a.png";
+import urban004Plata from "../../../assets/images/gold-label-premium-a0a0a0.png";
+import urban004PlataClara from "../../../assets/images/gold-label-premium-d0d0d0.png";
+import urban005Carbon from "../../../assets/images/street-weaver-151515.png";
+import urban005Grafito from "../../../assets/images/street-weaver-202020.png";
+import urban006Onix from "../../../assets/images/obsidian-elite-080808.png";
+import urban006Mineral from "../../../assets/images/obsidian-elite-101010.png";
 import type { Cap, ProductVariant } from "@/types/cap";
 
 const productRefs: Record<string, { id: string; slug: string }> = {
@@ -59,8 +71,8 @@ export const caps: Cap[] = [
     localImage: urban001,
     variantes: [
       variant("urban-noir", "Negro tinta", "#0A0A0A", urban001),
-      variant("urban-carbon", "Carbón", "#1A1A1A", urban001, { estado: "provisional" }),
-      variant("urban-pizarra", "Gris pizarra", "#2A2A2A", urban001, { estado: "provisional" }),
+      variant("urban-carbon", "Carbón", "#1A1A1A", urban001Carbon, { estado: "provisional" }),
+      variant("urban-pizarra", "Gris pizarra", "#2A2A2A", urban001Pizarra, { estado: "provisional" }),
     ],
   },
   {
@@ -81,8 +93,8 @@ export const caps: Cap[] = [
     localImage: urban002,
     variantes: [
       variant("luxury-profond", "Negro profundo", "#050505", urban002),
-      variant("luxury-carbon", "Carbón oscuro", "#151515", urban002, { estado: "provisional" }),
-      variant("luxury-grafito", "Grafito", "#252525", urban002, { estado: "provisional" }),
+      variant("luxury-carbon", "Carbón oscuro", "#151515", urban002Carbon, { estado: "provisional" }),
+      variant("luxury-grafito", "Grafito", "#252525", urban002Grafito, { estado: "provisional" }),
     ],
   },
   {
@@ -102,8 +114,8 @@ export const caps: Cap[] = [
     localImage: urban003,
     variantes: [
       variant("midnight-profond", "Negro profundo", "#050505", urban003),
-      variant("midnight-ahumado", "Negro ahumado", "#0F0F0F", urban003, { estado: "provisional" }),
-      variant("midnight-carbon", "Carbón", "#1A1A1A", urban003, { estado: "provisional" }),
+      variant("midnight-ahumado", "Negro ahumado", "#0F0F0F", urban003Ahumado, { estado: "provisional" }),
+      variant("midnight-carbon", "Carbón", "#1A1A1A", urban003Carbon, { estado: "provisional" }),
     ],
   },
   {
@@ -123,8 +135,8 @@ export const caps: Cap[] = [
     localImage: urban004,
     variantes: [
       variant("gold-profond", "Negro profundo", "#050505", urban004),
-      variant("gold-plata", "Plata", "#A0A0A0", urban004, { estado: "provisional" }),
-      variant("gold-plata-clara", "Plata clara", "#D0D0D0", urban004, { estado: "provisional" }),
+      variant("gold-plata", "Plata", "#A0A0A0", urban004Plata, { estado: "provisional" }),
+      variant("gold-plata-clara", "Plata clara", "#D0D0D0", urban004PlataClara, { estado: "provisional" }),
     ],
   },
   {
@@ -145,8 +157,8 @@ export const caps: Cap[] = [
     localImage: urban005,
     variantes: [
       variant("street-tinta", "Negro tinta", "#0A0A0A", urban005),
-      variant("street-carbon", "Carbón oscuro", "#151515", urban005, { estado: "provisional" }),
-      variant("street-grafito", "Grafito oscuro", "#202020", urban005, { estado: "provisional" }),
+      variant("street-carbon", "Carbón oscuro", "#151515", urban005Carbon, { estado: "provisional" }),
+      variant("street-grafito", "Grafito oscuro", "#202020", urban005Grafito, { estado: "provisional" }),
     ],
   },
   {
@@ -166,8 +178,8 @@ export const caps: Cap[] = [
     localImage: urban006,
     variantes: [
       variant("obsidian-profond", "Negro profundo", "#050505", urban006),
-      variant("obsidian-onix", "Negro ónix", "#080808", urban006, { estado: "provisional" }),
-      variant("obsidian-mineral", "Negro mineral", "#101010", urban006, { estado: "provisional" }),
+      variant("obsidian-onix", "Negro ónix", "#080808", urban006Onix, { estado: "provisional" }),
+      variant("obsidian-mineral", "Negro mineral", "#101010", urban006Mineral, { estado: "provisional" }),
     ],
   },
 ];

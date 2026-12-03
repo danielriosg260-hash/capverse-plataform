@@ -7,7 +7,9 @@ import { colors, radii, shadow, spacing } from "@/theme";
 import { AppText } from "@/components/ui/AppText";
 import { PressableScale } from "@/components/ui/PressableScale";
 import { useCommerceStore } from "@/store/commerce-store";
+import { useCatalogue } from "@/features/catalogue/CatalogueProvider";
 import { lowestPrice } from "@/features/catalogue/caps";
+import { hasConfirmedStock } from "@/features/catalogue/inventory";
 import { formatPrice } from "@/lib/format";
 import { haptics } from "@/lib/haptics";
 import type { Cap } from "@/types/cap";
@@ -20,9 +22,24 @@ interface Props {
 }
 
 export function ProductCard({ cap, width, compact = false, showStock = true }: Props) {
+  const { source } = useCatalogue();
   const favorite = useCommerceStore((state) => state.favorites.includes(cap.id));
   const toggleFavorite = useCommerceStore((state) => state.toggleFavorite);
-  const available = cap.variantes.some((variant) => variant.disponible);
+  const available = cap.variantes.some((variant) => hasConfirmedStock(source, variant));
+  const hasStock = cap.variantes.some(
+    (variant) =>
+      typeof variant.stock === "number" &&
+      Number.isSafeInteger(variant.stock) &&
+      variant.stock > 0,
+  );
+  const stockLabel =
+    source !== "remote"
+      ? "INVENTARIO SIN CONFIRMAR"
+      : available
+        ? "DISPONIBLE"
+        : hasStock
+          ? "NO DISPONIBLE"
+          : "AGOTADO";
   const price = lowestPrice(cap);
 
   return (
@@ -43,7 +60,7 @@ export function ProductCard({ cap, width, compact = false, showStock = true }: P
           />
           <View style={styles.mediaGlow} />
           <Image
-            source={cap.localImage}
+            source={cap.variantes[0]?.localImage ?? cap.localImage}
             style={styles.image}
             contentFit="contain"
             transition={260}
@@ -57,9 +74,14 @@ export function ProductCard({ cap, width, compact = false, showStock = true }: P
           </View>
           {showStock ? (
             <View style={styles.stock}>
-              <View style={[styles.stockDot, !available && styles.stockDotOff]} />
+              <View
+                style={[
+                  styles.stockDot,
+                  (source !== "remote" || !available) && styles.stockDotOff,
+                ]}
+              />
               <AppText variant="detail" style={styles.stockText}>
-                {available ? "DISPONIBLE" : "AGOTADO"}
+                {stockLabel}
               </AppText>
             </View>
           ) : null}

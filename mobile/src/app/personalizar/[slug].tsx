@@ -27,6 +27,7 @@ import { Field } from "@/components/ui/Field";
 import { DesignPreview } from "@/components/designs/DesignPreview";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useCatalogue, useProduct } from "@/features/catalogue/CatalogueProvider";
+import { hasConfirmedStock } from "@/features/catalogue/inventory";
 import { finishes, embroideryColors, finishById } from "@/features/designs/palettes";
 import { useDesignStore } from "@/store/design-store";
 import { useCommerceStore } from "@/store/commerce-store";
@@ -39,7 +40,7 @@ const suggestions = ["CV", "BOGOTÁ", "DROP 01", "NOIR", "IDENTITY"];
 export default function CustomizerScreen() {
   const { slug, designId } = useLocalSearchParams<{ slug: string; designId?: string }>();
   const cap = useProduct(slug);
-  const { products } = useCatalogue();
+  const { products, source } = useCatalogue();
   const insets = useSafeAreaInsets();
   const saveDesign = useDesignStore((state) => state.saveDesign);
   const designs = useDesignStore((state) => state.designs);
@@ -47,6 +48,7 @@ export default function CustomizerScreen() {
   const showToast = useAppStore((state) => state.showToast);
 
   const baseCap = cap ?? products[0];
+  const purchasableVariant = baseCap?.variantes.find((variant) => hasConfirmedStock(source, variant));
   const existing = designId ? designs.find((design) => design.id === designId) : undefined;
 
   const [finishId, setFinishId] = useState(existing?.finishId ?? "noir");
@@ -420,13 +422,19 @@ export default function CustomizerScreen() {
               fullWidth
             />
             <Button
-              title="Añadir la base a la bolsa"
+              title={
+                purchasableVariant
+                  ? "Añadir la base a la bolsa"
+                  : source === "remote"
+                    ? "Sin stock disponible"
+                    : "Inventario sin confirmar"
+              }
               variant="secondary"
-              icon="bag-add-outline"
+              icon={purchasableVariant ? "bag-add-outline" : "close-circle-outline"}
+              disabled={!purchasableVariant}
               onPress={() => {
-                const variant = baseCap.variantes.find((item) => item.disponible) ?? baseCap.variantes[0];
-                if (!variant) return;
-                addToCart(variant.id);
+                if (!purchasableVariant || !hasConfirmedStock(source, purchasableVariant)) return;
+                addToCart(purchasableVariant.id);
                 haptics.success();
                 showToast("Base añadida a la bolsa. El diseño queda guardado aparte.");
               }}
