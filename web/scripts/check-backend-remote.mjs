@@ -12,11 +12,72 @@ const make = () => createClient(url, key, { auth: { persistSession: false, autoR
 const anon = make(), a = make(), b = make();
 const clients = [a,b];
 function ok(result, label) { assert.equal(result.error, null, label + " failed"); return result.data; }
+const ordersOnly = process.argv.includes("--orders-only");
+const sku = process.env.CAPVERSE_TEST_ORDER_SKU;
+const orderRun = process.env.CAPVERSE_TEST_ORDER_RUN;
+if (ordersOnly && (
+ process.env.CAPVERSE_ALLOW_TEST_ORDERS !== "true" ||
+ !/^[a-z0-9-]{1,64}$/.test(sku ?? "") ||
+ !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(orderRun ?? "") ||
+ process.argv.includes("--register")
+)) {
+ console.error("Configura autorización, SKU y UUID v4 de esta ejecución antes de preparar el stock de prueba.");
+ process.exit(2);
+}
+
+async function checkOrders(sessions) {
+ const owner = sessions[0].user.id;
+ const lastDigit = parseInt(orderRun.at(-1), 16);
+ const requestIds = [0, 1, 2].map(offset => orderRun.slice(0, -1) + ((lastDigit + offset) % 16).toString(16));
+ const readOrders = client => client.from("capverse_orders")
+  .select("id,owner,request_id,total_cop,items")
+  .eq("owner", owner).in("request_id", requestIds);
+ const readVariant = async () => ok(await anon.rpc("capverse_catalogue"), "Catalogue")
+  .flatMap(product => product.variants).find(variant => variant.id === sku);
+ assert.equal(ok(await readOrders(a), "Check fresh run").length, 0);
+ const before = await readVariant();
+ assert.equal(before?.stock, 2, "El SKU de prueba debe tener exactamente dos unidades asignadas");
+ const quote = before.unitPriceCop;
+ const lines = [{ sku, quantity: 2, quote }];
+ const place = (request_id, items = lines) => a.rpc("capverse_place_order", { request_id, lines: items });
+ console.log(JSON.stringify({ owner, sku, requestIds, temporaryStock: before.stock }));
+
+ assert.equal((await place(requestIds[1], [{ ...lines[0], quote: quote === 1 ? 2 : 1 }])).error?.code, "P0002");
+ assert.equal((await readVariant()).stock, 2, "El rechazo de precio debe conservar el stock");
+ const [first, second] = await Promise.allSettled([place(orderRun), place(orderRun)]);
+ assert.equal(first.status, "fulfilled", "Primera solicitud sin respuesta");
+ assert.equal(second.status, "fulfilled", "Segunda solicitud sin respuesta");
+ const orderId = ok(first.value, "Record order");
+ assert.ok(orderId);
+ assert.equal(ok(second.value, "Concurrent retry"), orderId);
+ assert.equal((await readVariant()).stock, 0, "Reserva única de dos unidades");
+ assert.equal(ok(await place(orderRun), "Retry with no stock"), orderId);
+ assert.equal((await place(requestIds[2])).error?.code, "P0001");
+ assert.equal((await readVariant()).stock, 0, "El rechazo por stock debe conservar el inventario");
+ const orders = ok(await readOrders(a), "Read buyer orders");
+ assert.equal(orders.length, 1, "Solo debe existir el pedido exitoso");
+ const [order] = orders;
+ assert.equal(order.id, orderId);
+ assert.equal(order.total_cop, quote * 2);
+ assert.equal(order.items.length, 1);
+ const { sku: storedSku, quantity, unit_price_cop: unitPrice } = order.items[0];
+ assert.deepEqual({ storedSku, quantity, unitPrice }, { storedSku: sku, quantity: 2, unitPrice: quote });
+ assert.equal(ok(await readOrders(b), "Read from another buyer").length, 0);
+ console.log(JSON.stringify({ result: "PASS orders", orderId, unitPriceCop: quote, totalCop: order.total_cop, stockAfter: 0 }));
+}
+
 try {
  if (process.argv.includes("--register")) {
   for (let i=0;i<2;i++) ok(await clients[i].auth.signUp(credentials[i]), "Test registration");
   console.log("Registro solicitado para las dos cuentas de prueba. Confirmar los correos antes del resto de pruebas.");
   process.exitCode = 0;
+ } else if (ordersOnly) {
+  const sessions = [];
+  for (let i = 0; i < clients.length; i++) {
+   sessions.push(ok(await clients[i].auth.signInWithPassword(credentials[i]), "Test buyer login").session);
+  }
+  assert.notEqual(sessions[0].user.id, sessions[1].user.id);
+  await checkOrders(sessions);
  } else {
   const sessions = [];
   for (let i=0;i<2;i++) sessions.push(ok(await clients[i].auth.signInWithPassword(credentials[i]), "Test login").session);
@@ -63,18 +124,6 @@ try {
   const winner=ok(await a.from("capverse_designs").select("document,revision").eq("design_id",design.id).single(),"Read winning design");
   assert.equal(winner.revision,2);
   assert.equal(ok(await a.rpc("capverse_save_design_versioned",{design:winner.document,expected_revision:1}),"Retry identical design"),2);
-  if (process.env.CAPVERSE_ALLOW_TEST_ORDERS === "true") {
-   const sku = process.env.CAPVERSE_TEST_ORDER_SKU;
-   const variant = catalogue.flatMap(p=>p.variants).find(v=>v.id===sku);
-   assert.ok(variant?.stock>=1,"Set an authorized test SKU with stock");
-   const request_id=randomUUID(),lines=[{sku,quantity:1,quote:variant.unitPriceCop}];
-   const placed=await Promise.all([a.rpc("capverse_place_order",{request_id,lines}),a.rpc("capverse_place_order",{request_id,lines})]);
-   assert.equal(ok(placed[0],"Concurrent order"),ok(placed[1],"Idempotent retry"));
-   const after=ok(await anon.rpc("capverse_catalogue"),"Stock after order").flatMap(p=>p.variants).find(v=>v.id===sku);
-   assert.equal(after.stock,variant.stock-1);
-   assert.equal((await a.rpc("capverse_place_order",{request_id:randomUUID(),lines:[{sku,quantity:1,quote:1}]})).error?.code,after.stock>0?"P0002":"P0001");
-   console.log("Pedido de prueba registrado sin cobro; reserva única e idempotencia verificadas.");
-  } else console.log("Pedidos remotos omitidos: requieren CAPVERSE_ALLOW_TEST_ORDERS=true y SKU de prueba autorizado.");
   for (const client of clients) {
     ok(await client.auth.signOut({scope:"local"}),"Sign out");
     assert.equal(ok(await client.auth.getSession(),"Session after logout").session,null);
