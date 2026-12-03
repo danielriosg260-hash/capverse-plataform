@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
+import { checkBrowserTarget } from "./browser-target.mjs";
 import fs from "node:fs";
 import path from "node:path";
 
 const app = new URL(process.argv[2] ?? "http://localhost:3201");
 const debug = new URL(process.argv[3] ?? "http://localhost:9359");
 const output = process.argv[4] ?? path.join(process.env.PUBLIC, "Documents", "Wondershare", "CreatorTemp");
-assert.ok([app, debug].every(url => ["localhost", "127.0.0.1"].includes(url.hostname)));
+checkBrowserTarget(app, debug);
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function inTab(work) {
@@ -128,14 +129,15 @@ async function checkFlight(width, height, label) {
     await command("Page.addScriptToEvaluateOnNewDocument", { source: "(" + observeFlight.toString() + ")()" });
     await command("Page.startScreencast", { format: "jpeg", quality: 82, maxWidth: width, maxHeight: height });
     await command("Page.navigate", { url: app.href });
-    await until('document.querySelector("[data-capverse-welcome]")?.dataset.active === "ribbon"', "Ribbon did not start");
+    const mode = await until('document.querySelector("[data-capverse-welcome]")?.dataset.active', "Welcome did not start");
+    assert.equal(mode, "ribbon", "Welcome showed the fallback before its images decoded");
     if (width >= 500) {
       await command("Input.dispatchMouseEvent", { type: "mouseMoved", x: width - 50, y: 120 });
       await until('parseFloat(document.querySelector(".capverse-entry-layer").style.getPropertyValue("--entry-x")) > 0', "Pointer parallax did not respond");
     }
     const result = await until("window.welcomeReport?.ended && window.welcomeReport", "Intro did not finish");
     await command("Page.stopScreencast");
-    assert.equal(result.hats.length, 6);
+    assert.equal(result.hats.filter(Boolean).length, 6, `${label}: incomplete ribbon ${JSON.stringify(result.hats.map(Boolean))}`);
     for (const [i, hat] of result.hats.entries()) {
       const { alphaMin, alphaMax, ...geometry } = hat;
       assert.deepEqual(geometry, { left: true, full: true, right: true, verticalClip: false, unboxed: true }, label + " hat " + (i + 1));

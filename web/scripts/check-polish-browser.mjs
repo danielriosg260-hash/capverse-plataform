@@ -1,13 +1,16 @@
 import fs from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
+import { checkBrowserTarget } from "./browser-target.mjs";
 
 const app = new URL(process.argv[2] ?? "http://localhost:3202");
 const debug = new URL(process.argv[3] ?? "http://localhost:9360");
 const closingOnly = process.argv.includes("--cierre");
 const viewerOnly = process.argv.includes("--visor");
+const studioOnly = process.argv.includes("--3d");
+const pricesOnly = process.argv.includes("--precios");
 const output = process.argv.slice(4).find(arg => !arg.startsWith("--")) ?? path.join(process.env.PUBLIC, "Documents", "Wondershare", "CreatorTemp");
-assert.ok([app, debug].every(url => ["localhost", "127.0.0.1"].includes(url.hostname)));
+checkBrowserTarget(app, debug);
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const catalogue = viewerOnly ? null : await (await fetch(new URL("/api/catalogue", app))).json();
 if (!viewerOnly) {
@@ -22,6 +25,7 @@ async function inTab(width, height, work) {
   const pending = new Map();
   let sequence = 0;
   let exceptions = 0;
+  const network = [];
   let stockFixture = null;
   function call(method, params = {}) {
     return new Promise((resolve, reject) => {
@@ -39,6 +43,16 @@ async function inTab(width, height, work) {
       else entry.resolve(event.result);
     }
     if (event.method === "Runtime.exceptionThrown") { exceptions++; console.log("Browser exception", event.params.exceptionDetails.text); }
+    if (event.method === "Network.responseReceived" && event.params.response.status >= 400) {
+      const { url, status } = event.params.response;
+      network.push({ path: new URL(url).pathname, status });
+    }
+    if (event.method === "Network.loadingFailed" && !event.params.canceled) {
+      network.push({ type: event.params.type, error: event.params.errorText });
+    }
+    if (event.method === "Log.entryAdded" && event.params.entry.level === "error") {
+      network.push({ source: event.params.entry.source, error: event.params.entry.text });
+    }
     if (event.method === "Fetch.requestPaused") void call("Fetch.fulfillRequest", {
       requestId: event.params.requestId, responseCode: 200,
       responseHeaders: [{ name: "Content-Type", value: "application/json" }],
@@ -88,6 +102,8 @@ async function inTab(width, height, work) {
     await call("Page.enable");
     await call("Page.bringToFront");
     await call("Runtime.enable");
+    await call("Network.enable");
+    await call("Log.enable");
     await call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width <= 500 });
     await call("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
       window.polishMetrics = { lcp: 0, cls: 0, shared: false };
@@ -104,6 +120,7 @@ async function inTab(width, height, work) {
     })()` });
     await work({ call, evaluate, until, go, click, screenshot, stock });
     assert.equal(exceptions, 0, "Unexpected browser exceptions");
+    assert.deepEqual(network, [], "Unexpected browser console or network errors");
   } finally {
     socket.close();
     await fetch(new URL("/json/close/" + target.id, debug));
@@ -299,6 +316,7 @@ async function checkViewer(page, label) {
   await page.evaluate('document.querySelector(".editorial-trace-figure").scrollIntoView({behavior:"instant",block:"center"})');
   await page.screenshot("trazo-sin-archivo-" + label);
   for (const method of ["button", "escape", "backdrop"]) {
+    const beforeOpen = await page.evaluate("scrollY");
     await page.click(".editorial-trace-figure button");
     await page.until('document.querySelector(".editorial-trace-dialog").open && document.querySelector(".editorial-trace-dialog img").naturalWidth > 0', "Zoom unavailable");
     await pause(230);
@@ -331,7 +349,7 @@ async function checkViewer(page, label) {
     }
     await page.until('!document.querySelector(".editorial-trace-dialog").open && document.activeElement.matches(".editorial-trace-figure button") && getComputedStyle(document.documentElement).overflowY !== "hidden"', "Modal did not close, unlock, or restore focus: " + method);
     await wheel();
-    await page.until(`scrollY < ${scroll}`, "Page did not scroll after closing: " + method);
+    await page.until(`scrollY < ${beforeOpen}`, "Page did not scroll after closing: " + method);
     await page.evaluate('document.querySelector(".editorial-trace-figure").scrollIntoView({behavior:"instant",block:"center"})');
   }
   console.log(label + ": zoom, button, Escape, backdrop, focus and scroll passed");
@@ -379,7 +397,68 @@ async function checkPrices(page) {
   }
 }
 
-if (viewerOnly) {
+async function checkStudio(page, label) {
+  const select = async (selector, value) => {
+    await page.evaluate(`(() => { const input = document.querySelector(${JSON.stringify(selector)});
+      input.value = ${JSON.stringify(value)}; input.dispatchEvent(new Event("change", {bubbles:true})); })()`);
+  };
+  await page.go("/producto/urban-cap-classic");
+  await page.click(".studio-toggle button");
+  await page.until('!!document.querySelector(".studio-canvas[data-ready=true] canvas")', "Product Studio did not render");
+  await select('select[aria-label="Encuadre"]', "lateral");
+  await page.until('document.querySelector(\'select[aria-label="Encuadre"]\').value === "lateral"', "Camera preset missing");
+  await page.click('button[aria-label="Girar a la derecha"]');
+  await page.until('document.querySelector(\'select[aria-label="Encuadre"]\').value === "manual"', "Manual rotation unavailable");
+  await page.evaluate('document.querySelector(".studio-viewport").scrollIntoView({behavior:"instant",block:"center"})');
+  await page.screenshot("studio-preview-" + label);
+
+  await page.go("/personalizar/urban-cap-classic");
+  await page.until('!!document.querySelector(".studio-canvas[data-ready=true] canvas")', "Custom Lab did not render");
+  await page.click('.lab-tabs button:last-child');
+  await page.click('.lab-tool button:first-child');
+  await page.until('!document.querySelector(\'[aria-label="Historial"] button:nth-child(2)\').disabled', "Preset did not update design history");
+  await page.evaluate(`(() => {
+    const input = document.querySelector(".lab-save input");
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "Preview QA " + ${JSON.stringify(label)});
+    input.dispatchEvent(new Event("input", {bubbles:true}));
+  })()`);
+  await page.click(".lab-save .lab-fields button");
+  const id = await page.until('new URLSearchParams(location.search).get("diseno")', "Design was not saved");
+  try {
+    await page.screenshot("custom-lab-preview-" + label);
+    await page.go("/mis-disenos");
+    await page.until(`!!document.querySelector(${JSON.stringify('a[href*="' + id + '"]')})`, "Local design missing on saved page");
+    await page.go("/probador");
+    await page.until(`!!document.querySelector(${JSON.stringify('#avatar-design option[value="' + id + '"]')})`, "Saved design missing from try-on");
+    await select("#avatar-design", id);
+    await page.click(".commerce-panel > button.action");
+    await page.until('!!document.querySelector(".avatar-viewport[data-ready=true] canvas")', "Try-on did not render");
+    await select("#avatar-pose", "posterior");
+    await page.click('.avatar-viewport + .commerce-panel .lab-actions button:first-child');
+    await page.until('document.querySelector(\'.avatar-viewport + .commerce-panel .lab-actions button:first-child\').ariaPressed === "true"', "Visor orientation did not change");
+    await page.evaluate('document.querySelector(".avatar-viewport").scrollIntoView({behavior:"instant",block:"center"})');
+    await page.screenshot("probador-preview-" + label);
+  } finally {
+    await page.evaluate(`new Promise((resolve, reject) => {
+      const request = indexedDB.open("capverse-custom-lab", 1);
+      request.onsuccess = () => {
+        const tx = request.result.transaction("designs", "readwrite");
+        tx.objectStore("designs").delete(${JSON.stringify(id)});
+        tx.oncomplete = () => { request.result.close(); resolve(true); };
+        tx.onerror = reject;
+      };
+      request.onerror = reject;
+    })`);
+  }
+  console.log(label + ": Studio, Custom Lab, saved design and try-on rendered");
+}
+
+if (pricesOnly) {
+  await inTab(1440, 900, checkPrices);
+} else if (studioOnly) {
+  await inTab(1440, 900, page => checkStudio(page, "escritorio"));
+  await inTab(390, 844, page => checkStudio(page, "movil"));
+} else if (viewerOnly) {
   for (const [width, height, label] of [[1440, 900, "escritorio"], [390, 844, "movil"]]) {
     await inTab(width, height, async page => {
       await page.go("/lookbook#bocetos");

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
+import { checkBrowserTarget } from "./browser-target.mjs";
 
 const app = new URL(process.argv[2] ?? "http://localhost:3171");
 const debug = new URL(process.argv[3] ?? "http://localhost:9352");
-assert(["localhost", "127.0.0.1"].includes(app.hostname));
-assert(["localhost", "127.0.0.1"].includes(debug.hostname));
+checkBrowserTarget(app, debug);
 
 const legacy = await fetch(new URL("/colecciones", app), { redirect: "manual" });
 assert.equal(legacy.status, 308);

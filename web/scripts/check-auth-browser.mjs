@@ -1,17 +1,19 @@
 import fs from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
+import { checkBrowserTarget } from "./browser-target.mjs";
 
 for (const file of [".env.backend-test.local", ".env.local"]) {
   if (fs.existsSync(file)) process.loadEnvFile(file);
 }
 const app = new URL(process.argv[2] ?? "http://localhost:3197");
 const debug = new URL(process.argv[3] ?? "http://localhost:9353");
-assert.ok([app, debug].every(url => ["localhost", "127.0.0.1"].includes(url.hostname)));
+checkBrowserTarget(app, debug);
 const supabase = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL);
+const account = process.argv.includes("--account=B") ? "B" : "A";
 const credentials = {
-  email: process.env.CAPVERSE_TEST_EMAIL_A,
-  password: process.env.CAPVERSE_TEST_PASSWORD_A,
+  email: process.env[`CAPVERSE_TEST_EMAIL_${account}`],
+  password: process.env[`CAPVERSE_TEST_PASSWORD_${account}`],
 };
 assert.ok(credentials.email && credentials.password, "Test account required");
 const output = process.argv[4] ?? path.join(process.env.PUBLIC, "Documents", "Wondershare", "CreatorTemp");
@@ -217,6 +219,8 @@ try {
   assert.equal(page.count("/rest/v1/rpc/capverse_merge_preferences"), 1);
   await page.click("Recuperar", '[aria-label="Diseños del Custom Lab"]');
   await page.until(notice("recuperados en este navegador"), "Design restore feedback missing");
+  await page.click("Recuperar", '[aria-label="Favoritos y carrito"]');
+  await page.until(notice("Favoritos y carrito recuperados"), "Preferences restore feedback missing");
 
   await page.call("Fetch.disable");
   await page.evaluate(`(() => {

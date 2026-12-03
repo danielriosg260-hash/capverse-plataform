@@ -32,6 +32,7 @@ export function EditorialTrace({ studies }: { studies: readonly EditorialStudy[]
   const dialog = useRef<HTMLDialogElement>(null);
   const zoom = useRef<HTMLButtonElement>(null);
   const startedOnBackdrop = useRef(false);
+  const scrollBeforeZoom = useRef(0);
   const study = studies[position];
   const phase = stages[stage];
   const photo = phase.id === "foto";
@@ -48,6 +49,10 @@ export function EditorialTrace({ studies }: { studies: readonly EditorialStudy[]
     }, { threshold: .12 });
     observer.observe(scene.current);
     return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => () => {
+    document.documentElement.style.removeProperty("--editorial-trace-scroll");
   }, []);
 
   return <section id="bocetos" className="editorial-trace" aria-labelledby="editorial-trace-title">
@@ -71,6 +76,8 @@ export function EditorialTrace({ studies }: { studies: readonly EditorialStudy[]
           <button type="button" ref={zoom} onClick={() => {
             setMagnification(matchMedia("(max-width: 800px)").matches ? 160 : 120);
             startedOnBackdrop.current = false;
+            scrollBeforeZoom.current = window.scrollY;
+            document.documentElement.style.setProperty("--editorial-trace-scroll", `${-scrollBeforeZoom.current}px`);
             dialog.current?.showModal();
           }}>Ampliar <span aria-hidden="true">↗</span></button>
         </figcaption>
@@ -93,7 +100,11 @@ export function EditorialTrace({ studies }: { studies: readonly EditorialStudy[]
         if (startedOnBackdrop.current && isBackdrop(event)) event.currentTarget.close();
         startedOnBackdrop.current = false;
       }}
-      onClose={() => zoom.current?.focus({ preventScroll: true })}>
+      onClose={() => {
+        document.documentElement.style.removeProperty("--editorial-trace-scroll");
+        window.scrollTo({ top: scrollBeforeZoom.current, behavior: "instant" });
+        zoom.current?.focus({ preventScroll: true });
+      }}>
       <header>
         <h3 id="editorial-trace-dialog-title">{alt}</h3>
         <form method="dialog"><button type="submit" autoFocus>Cerrar</button></form>

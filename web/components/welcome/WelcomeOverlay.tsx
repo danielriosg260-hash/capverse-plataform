@@ -27,9 +27,11 @@ export function WelcomeOverlay({ images }: { images: readonly string[] }) {
     let previousFocus: Element | null = null;
     let stopTimer: number;
     let stopRibbon: (() => void) | undefined;
+    const imageLoading = new AbortController();
 
     function cleanup() {
       disposed = true;
+      imageLoading.abort();
       stopRibbon?.();
       window.clearTimeout(prepareTimer);
       window.clearTimeout(stopTimer);
@@ -95,8 +97,17 @@ export function WelcomeOverlay({ images }: { images: readonly string[] }) {
     void Promise.allSettled(tiles.map(async (tile) => {
       const image = tile.querySelector("img");
       if (!image) return;
-      // The closed dialog is outside lazy loading's intersection window.
-      image.loading = "eager";
+      // A lazy image in the closed dialog can reject decode() before its request starts.
+      if (!image.complete || !image.naturalWidth) {
+        await new Promise<void>((resolve, reject) => {
+          const { signal } = imageLoading;
+          image.addEventListener("load", () => resolve(), { once: true, signal });
+          image.addEventListener("error", () => reject(), { once: true, signal });
+          signal.addEventListener("abort", () => reject(), { once: true });
+          image.loading = "eager";
+          if (image.complete && image.naturalWidth) resolve();
+        });
+      }
       await image.decode();
       if (image.naturalWidth > 0) decoded.add(tile);
     })).then(begin);

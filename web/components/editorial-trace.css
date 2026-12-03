@@ -49,6 +49,11 @@ html:has(.editorial-trace-dialog[open]), html:has(.editorial-trace-dialog[open])
   overflow: hidden;
   overscroll-behavior: none;
 }
+html:has(.editorial-trace-dialog[open]) body {
+  position: fixed;
+  inset-inline: 0;
+  top: var(--editorial-trace-scroll, 0px);
+}
 .editorial-trace-dialog {
   color: #f5f4eb; background: #161b12; width: min(80rem, calc(100vw - 1.5rem));
   border: 1px solid #c1d2a877; border-radius: 1rem; padding: clamp(.65rem, 1.6vw, 1rem);
