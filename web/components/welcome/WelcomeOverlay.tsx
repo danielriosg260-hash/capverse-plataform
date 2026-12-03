@@ -123,7 +123,7 @@ export function WelcomeOverlay({ images }: { images: readonly string[] }) {
         <div className="capverse-entry-ribbon" aria-hidden="true">
           {images.map((image) => (
             <div className="capverse-entry-tile" data-welcome-tile key={image}>
-              <Image src={image} alt="" fill unoptimized />
+              <Image src={image} alt="" fill loading="eager" unoptimized />
             </div>
           ))}
         </div>
