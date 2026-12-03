@@ -63,16 +63,31 @@ Referencias oficiales: [SMTP Gmail y TLS](https://developers.google.com/workspac
 Usar el plan gratuito personal disponible; no contratar complementos. Importar el repositorio oficial `danielriosg260-hash/capverse-plataform`. Root Directory `web`, framework Next.js, Install Command `npm ci`. Antes del primer Deploy, activar el override de Build Command y pegar EXACTAMENTE:
 
 ```sh
-if [ "$VERCEL_GIT_COMMIT_REF" != "feat/web-completion" ]; then echo "Rama no autorizada"; exit 1; fi; npm run build
+if [ "$VERCEL_ENV" != "preview" ] || [ "$VERCEL_GIT_COMMIT_REF" != "feat/ultimate-web-experience" ]; then echo "Rama o entorno fuera de la Preview autorizada"; exit 1; fi; npm run build
 ```
 
-Esta guarda tambien esta en `web/vercel.json`, pero la version antigua de main no contiene ese archivo: el override del PANEL es imprescindible para impedir que main se publique durante la importacion. Si la importacion inicial apunta a main, esa compilacion debe fallar por la guarda, sin publicar la aplicacion antigua. Con el proyecto creado, ir a Deployments > Create Deployment e indicar `feat/web-completion` o el SHA verificado de esta rama. No cambiar ni fusionar main. La rama seguira siendo Preview si main permanece como Production Branch. Mantener disponible la variable de sistema VERCEL_GIT_COMMIT_REF; si falta, la guarda falla de forma segura.
+La misma guarda está en `web/vercel.json`. Configurar el override en el panel antes de desplegar porque la versión antigua de `main` carece de esta guarda. En Deployments > Create Deployment seleccionar `feat/ultimate-web-experience` o su SHA, con entorno Preview y `main` como rama de producción. Mantener expuestas las variables de sistema `VERCEL_ENV` y `VERCEL_GIT_COMMIT_REF`.
 
 En Environment Variables de Preview agregar `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` con los mismos valores de `.env.local`. CAPVERSE_DROP_AT solo si hay fecha real. Nunca service_role ni contrasenas de pruebas. Un cambio de variables requiere un nuevo despliegue.
 
 Tras recibir la URL exacta de Preview, agregar `https://HOST-REAL/cuenta` a Supabase Redirect URLs y ajustar Site URL si esa sera la entrada de pruebas. Verificar en esa URL registro/retorno, login, recuperacion, sesiones, catalogo y carrito antes de promover a produccion. No afirmar que una Preview protegida sea publica anonima sin comprobarla.
 
 Referencias oficiales: [directorio raiz](https://vercel.com/docs/builds/configure-a-build), [desplegar una referencia Git](https://vercel.com/docs/git), [variables por entorno](https://vercel.com/docs/environment-variables).
+
+## Propuesta de precios de cierre
+
+Mantener los importes unitarios leídos en Supabase para los tres SKU de cada modelo. La propuesta queda para aprobación comercial. La consulta fue de solo lectura y encontró existencias en cero en los 18 SKU.
+
+| Modelo | Precio unitario propuesto en COP |
+| --- | ---: |
+| Urban Cap Classic | 30.000 |
+| Luxury Mesh Pro | 45.000 |
+| Midnight Shadow | 55.000 |
+| Street Weaver | 65.000 |
+| Gold Label Premium | 85.000 |
+| Obsidian Elite | 110.000 |
+
+La comprobación de cierre se reproduce desde `web` con `node scripts/check-polish-browser.mjs URL_APP URL_DEVTOOLS --cierre`. Contrasta precios del catálogo y las fichas con el catálogo público, y los del carrito con un fixture local de dos unidades por SKU que suma 2.340.000 COP. También comprueba las doce láminas de «Del trazo a la realidad», su correspondencia con las seis fotografías, la ampliación y el movimiento reducido. `node scripts/generate-editorial-sketches.mjs` regenera las láminas a partir de los WebP editoriales.
 
 ## Pruebas y limites
 

@@ -2,5 +2,5 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "installCommand": "npm ci",
-  "buildCommand": "if [ \"$VERCEL_GIT_COMMIT_REF\" != \"feat/web-completion\" ]; then echo \"Rama no autorizada\"; exit 1; fi; npm run build"
+  "buildCommand": "if [ \"$VERCEL_ENV\" != \"preview\" ] || [ \"$VERCEL_GIT_COMMIT_REF\" != \"feat/ultimate-web-experience\" ]; then echo \"Rama o entorno fuera de la Preview autorizada\"; exit 1; fi; npm run build"
 }

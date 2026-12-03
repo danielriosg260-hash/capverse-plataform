@@ -3,10 +3,16 @@ import Link from "next/link";
 import { caps } from "@/data/caps";
 import { HorizontalGallery } from "@/components/HorizontalGallery";
 import { CollectionHeading } from "@/components/catalogo/CollectionStates";
+import { EditorialTrace } from "@/components/EditorialTrace";
+import { productImage } from "@/data/catalogo";
 
-const originalArtwork: Record<string, string> = {
-  "urban-001": "urban-cap", "urban-002": "luxury-mesh", "urban-003": "midnight-shadow",
-  "urban-004": "gold-label", "urban-005": "street-weaver", "urban-006": "obsidian-elite",
+const studies: Record<string, { history: string; observation: string }> = {
+  "urban-001": { history: "urban-cap", observation: "La costura central guía la mirada hacia el emblema y el arco marcado de la visera." },
+  "urban-002": { history: "luxury-mesh", observation: "Los laterales de trama abierta enmarcan un frente limpio y una visera casi recta en la fotografía." },
+  "urban-003": { history: "midnight-shadow", observation: "Los paneles curvos convergen sobre el emblema. La visera corta conserva su borde ondulado." },
+  "urban-004": { history: "gold-label", observation: "El emblema de cuatro puntas marca el centro de la corona sobre la visera ancha." },
+  "urban-005": { history: "street-weaver", observation: "Las puntadas paralelas siguen la curva de la visera, bajo el emblema orbital." },
+  "urban-006": { history: "obsidian-elite", observation: "La corona alta y el bordado oscuro contrastan con la curva profunda de la visera." },
 };
 
 export const metadata = { title: "Editorial | CAPVERSE" };
@@ -15,7 +21,7 @@ export default function Page() {
     <CollectionHeading><header className="editorial-header polish-masthead">
       <div><h1>Editorial.</h1>
         <p>Seis siluetas a través de sus perfiles, acabados y detalles.</p></div>
-      <a className="polish-masthead-link" href="#bocetos">Bocetos originales ↓</a>
+      <a className="polish-masthead-link" href="#bocetos">Del trazo a la realidad ↓</a>
     </header></CollectionHeading>
     <HorizontalGallery caps={caps} />
     <section className="lookbook-story">
@@ -25,19 +31,6 @@ export default function Page() {
         <Link href="/personalizar/urban-cap-classic" className="action action--secondary">Abrir Custom Lab ↗</Link>
       </div>
     </section>
-    <section id="bocetos" className="polish-archive" aria-labelledby="original-art-title">
-      <header><h2 id="original-art-title">Bocetos originales</h2>
-        <p>Estudios gráficos históricos de CAPVERSE, anteriores a las imágenes editoriales actuales.</p></header>
-      <div>{caps.map(cap => <details key={cap.id} className="glass">
-        <summary>{cap.nombre}</summary>
-        <div className="polish-archive-pair">{["01", "02"].map((version, index) => {
-          const src = `/svgs/${originalArtwork[cap.id]}-${version}.svg`;
-          return <figure key={src}>
-            <Image src={src} width={400} height={500} unoptimized alt={`Boceto original ${index + 1} de ${cap.nombre}`} />
-            <figcaption><a href={src} target="_blank" rel="noreferrer">Ampliar boceto {index + 1} <span aria-hidden="true">↗</span></a></figcaption>
-          </figure>;
-        })}</div>
-      </details>)}</div>
-    </section>
+    <EditorialTrace studies={caps.map(cap => ({ id: cap.id, name: cap.nombre, slug: cap.slug, photo: productImage(cap), ...studies[cap.id] }))} />
   </main>;
 }

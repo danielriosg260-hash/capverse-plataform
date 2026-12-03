@@ -10,8 +10,13 @@ const utf8 = new TextEncoder();
 
 function editorialText(remote: string, seed?: string) {
   if (!seed || remote === seed) return remote;
-  const bytes = utf8.encode(seed);
-  return remote === legacyEncoding.decode(bytes) || remote === String.fromCharCode(...bytes) ? seed : remote;
+  const original = seed.replace("cualquier conjunto", "cualquier outfit")
+    .replace("La máxima expresión de la estética oscura", "El pinnacle de la estética oscura")
+    .replace(/^Últimas unidades$/, "Última Unidades");
+  return [seed, original].some((text) => {
+    const bytes = utf8.encode(text);
+    return remote === text || remote === legacyEncoding.decode(bytes) || remote === String.fromCharCode(...bytes);
+  }) ? seed : remote;
 }
 
 export function parseCatalogue(input: unknown): Cap[] {

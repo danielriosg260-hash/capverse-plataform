@@ -17,8 +17,8 @@ const Studio = dynamic(() => import("../studio/ProductStudio"), { ssr: false,
 });
 const MAX_HISTORY = 32;
 type History = { before: LabDesign[]; now: LabDesign; after: LabDesign[]; group?: string; time?: number };
-type Tool = "Piezas" | "Gráficos" | "Presets";
-const tools: Tool[] = ["Piezas", "Gráficos", "Presets"];
+type Tool = "Piezas" | "Gráficos" | "Estilos";
+const tools: Tool[] = ["Piezas", "Gráficos", "Estilos"];
 
 function readThumbnail(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -206,7 +206,7 @@ function LabEditor({ studio, productId, productName, slug, id }: LabProps & { id
                 change={(graphics, group) => edit((old) => ({ ...old, graphics: typeof graphics === "function" ? graphics(old.graphics) : graphics }), group)} />
               <p className="lab-note">La corona tiene tres zonas para evitar cruces. Al aplicar un gráfico se oculta el bordado original. El relieve es una simulación visual.</p>
             </>}
-            {tool === "Presets" && <PresetPanel select={(index) => edit((old) => applyPreset(old, presets[index]))} random={() => edit(surprise)} />}
+            {tool === "Estilos" && <PresetPanel select={(index) => edit((old) => applyPreset(old, presets[index]))} random={() => edit(surprise)} />}
           </div>
           <div className="lab-save">
             <div className="lab-actions" role="group" aria-label="Historial">

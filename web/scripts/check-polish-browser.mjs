@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 
 const app = new URL(process.argv[2] ?? "http://localhost:3202");
 const debug = new URL(process.argv[3] ?? "http://localhost:9360");
-const output = process.argv[4] ?? path.join(process.env.PUBLIC, "Documents", "Wondershare", "CreatorTemp");
+const closingOnly = process.argv.includes("--cierre");
+const output = process.argv.slice(4).find(arg => arg !== "--cierre") ?? path.join(process.env.PUBLIC, "Documents", "Wondershare", "CreatorTemp");
 assert.ok([app, debug].every(url => ["localhost", "127.0.0.1"].includes(url.hostname)));
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const catalogue = await (await fetch(new URL("/api/catalogue", app))).json();
@@ -249,14 +250,98 @@ async function checkCollection(width, height, label) {
       request.onerror = reject;
     })`);
 
-    await page.go("/lookbook");
-    await page.evaluate('document.querySelector("#bocetos").scrollIntoView()');
-    await page.click("#bocetos details summary");
-    await page.until('[...document.querySelectorAll("#bocetos details[open] img")].filter(img => img.naturalWidth > 0).length === 2', "Historical art missing");
-    await page.screenshot("bocetos-" + label);
+    await checkTrace(page, label);
   });
 }
 
+async function checkTrace(page, label) {
+  await page.go("/lookbook#bocetos");
+  await page.until('document.querySelector(".editorial-trace-stage img")?.naturalWidth > 0', "Concept art missing");
+  await page.evaluate('document.querySelector("#bocetos").scrollIntoView({behavior:"instant"})');
+  await page.until('document.querySelector(".editorial-trace-layout").dataset.revealed === "true"', "Drawing reveal not started");
+  await page.until('getComputedStyle(document.querySelector(".editorial-trace-stroke")).animationName === "trace-ink"', "Stroke animation missing");
+  await page.evaluate('document.querySelector(".editorial-trace-figure").scrollIntoView({behavior:"instant",block:"center"})');
+  await page.screenshot("trazo-concepto-" + label);
+  for (const [position, product] of catalogue.products.entries()) {
+    await page.click(`.editorial-trace-models button:nth-child(${position + 1})`);
+    for (const [index, phase] of ["concepto", "trazado", "foto"].entries()) {
+      await page.click(`.editorial-trace-phases button:nth-child(${index + 1})`);
+      const expected = phase === "foto" ? product.imagenEditorial : `/editorial/sketches/${product.id}-${phase}.svg`;
+      await page.until(`(() => { const img = document.querySelector(".editorial-trace-stage img");
+        return img?.naturalWidth && new URL(img.currentSrc).pathname === ${JSON.stringify(expected)}; })()`,
+      "Incorrect art for " + product.id + " " + phase);
+      if (phase !== "foto") await page.until('document.querySelector(".editorial-trace-stroke use")?.getBBox().width > 0', "Vector outline failed to load");
+    }
+  }
+  await page.screenshot("trazo-fotografia-" + label);
+  await page.click(".editorial-trace-phases button:nth-child(2)");
+  await page.evaluate('document.querySelector(".editorial-trace-figure").scrollIntoView({behavior:"instant",block:"center"})');
+  await page.screenshot("trazo-construccion-" + label);
+  await page.click(".editorial-trace-figure button");
+  await page.until('document.querySelector(".editorial-trace-dialog").open && document.querySelector(".editorial-trace-dialog img").naturalWidth > 0', "Zoom unavailable");
+  if (label === "movil") await page.until('(() => { const viewport = document.querySelector(".editorial-trace-viewport"); return viewport.scrollWidth > viewport.clientWidth; })()', "Mobile art is not magnified");
+  await page.screenshot("trazo-ampliacion-" + label);
+  await page.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await page.call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await page.until('!document.querySelector(".editorial-trace-dialog").open && document.activeElement.matches(".editorial-trace-figure button")', "Zoom did not restore focus");
+  await page.click(".editorial-trace-history summary");
+  assert.equal(await page.evaluate('document.querySelectorAll(".editorial-trace-history[open] a").length'), 12);
+}
+
+async function checkPrices(page) {
+  const currency = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", currencyDisplay: "code", maximumFractionDigits: 0 });
+  const display = amount => currency.format(amount).replace(/\s/g, " ");
+  const variants = catalogue.products.flatMap(product => product.variantes);
+  assert.equal(variants.length, 18);
+  assert.equal(Math.min(...variants.map(variant => variant.unitPriceCop)), 30000);
+  await page.go("/catalogo");
+  for (const product of catalogue.products) {
+    const cardSelector = JSON.stringify(`.catalog-card:has(a[href="/producto/${product.slug}"]) .catalog-card-meta strong`);
+    const minimum = Math.min(...product.variantes.map(variant => variant.unitPriceCop));
+    assert.equal(product.precio, minimum);
+    await page.until(`document.querySelector(${cardSelector})?.textContent.replace(/\\s/g, " ") === ${JSON.stringify(display(minimum))}`, "Catalogue minimum differs: " + product.id);
+  }
+  for (const product of catalogue.products) {
+    await page.go("/producto/" + product.slug);
+    for (const [index, variant] of product.variantes.entries()) {
+      await page.evaluate(`document.querySelectorAll('input[name="color-producto"]')[${index}].click()`);
+      await page.until(`document.querySelectorAll('input[name="color-producto"]')[${index}].checked &&
+        document.querySelector(".polish-purchase-quote strong")?.textContent.replace(/\\s/g, " ") === ${JSON.stringify(display(variant.unitPriceCop))}`,
+      "Incorrect price on product page: " + variant.id);
+    }
+  }
+  const previous = await page.evaluate('localStorage.getItem("capverse:carrito")');
+  const fixture = Object.fromEntries(variants.map(variant => [variant.id, 2]));
+  try {
+    await page.evaluate(`localStorage.setItem("capverse:carrito", ${JSON.stringify(JSON.stringify(fixture))})`);
+    await page.go("/carrito");
+    await page.until('document.querySelectorAll(".cart-row").length === 18', "Cart SKU prices missing");
+    for (const product of catalogue.products) {
+      for (const variant of product.variantes) {
+        const row = JSON.stringify(`.cart-row:has(button[aria-label="Quitar ${product.nombre} en ${variant.nombre}"])`);
+        await page.until(`document.querySelector(${row})?.textContent.replace(/\\s/g, " ").includes(${JSON.stringify(display(variant.unitPriceCop))})`, "Cart price differs: " + variant.id);
+      }
+    }
+    const total = variants.reduce((sum, variant) => sum + variant.unitPriceCop * 2, 0);
+    await page.until(`document.querySelector(".polish-cart-total strong")?.textContent.replace(/\\s/g, " ") === ${JSON.stringify(display(total))}`, "Cart total differs");
+    console.log("PASS catalogue, product SKU and cart: 18 prices, minimum COP 30,000, local cart total COP " + total);
+  } finally {
+    await page.evaluate(previous === null ? 'localStorage.removeItem("capverse:carrito")' : `localStorage.setItem("capverse:carrito", ${JSON.stringify(previous)})`);
+  }
+}
+
+if (closingOnly) {
+  await inTab(1440, 900, async page => {
+    await checkTrace(page, "escritorio");
+    await checkPrices(page);
+  });
+  await inTab(390, 844, async page => {
+    await checkTrace(page, "movil");
+    await page.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".editorial-trace-stroke")).animationName'), "none");
+  });
+  console.log("PASS 12 SVG, 6 photographs, 12 historical links, zoom, keyboard and reduced motion.");
+} else {
 await checkCollection(1440, 900, "escritorio");
 await checkCollection(390, 844, "movil");
 await inTab(390, 844, async page => {
@@ -272,3 +357,4 @@ await inTab(390, 844, async page => {
   await page.until('document.querySelector(".coverflow-controls button:last-child").disabled && document.querySelector(".coverflow-dots button:last-child").ariaCurrent === "true"', "End key or terminal indicator failed");
 });
 console.log("PASS desktop/mobile, inventory isolation, favorites, cart, design controls, archive, filters, carousel and reduced motion.");
+}

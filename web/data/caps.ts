@@ -56,7 +56,7 @@ export const caps: Cap[] = [
     moneda: "COP",
     colores: ["#050505", "#0F0F0F", "#1A1A1A"],
     silueta: "Corona baja, visera corta",
-    descripcion: "Diseño nocturno con paneles superpuestos que crean profundidades visuales. La paleta monocromática en tonos #050505 transforma cualquier outfit en una declaración de estilo sofisticada.",
+    descripcion: "Diseño nocturno con paneles superpuestos que crean profundidades visuales. La paleta monocromática en tonos #050505 transforma cualquier conjunto en una declaración de estilo sofisticada.",
     fraseEditorial: "Sombras que hablan",
     imagenes: [
       "/editorial/coverflow/urban-003.webp",
@@ -115,12 +115,12 @@ export const caps: Cap[] = [
     slug: "obsidian-elite",
     imagenEditorial: "/editorial/coverflow/urban-006.webp",
     nombre: "Obsidian Elite",
-    edicion: "Última Unidades",
+    edicion: "Últimas unidades",
     precio: 110000,
     moneda: "COP",
     colores: ["#050505", "#080808", "#101010"],
     silueta: "Corona alta, visera con curvas pronunciadas",
-    descripcion: "El pinnacle de la estética oscura #050505. Construcción monocolor con textura de terciopelo interior. Cada detalle está optimizado para capturar y reflejar luz de manera sutil pero impactante.",
+    descripcion: "La máxima expresión de la estética oscura #050505. Construcción monocolor con textura de terciopelo interior. Cada detalle está optimizado para capturar y reflejar luz de manera sutil pero impactante.",
     fraseEditorial: "El negro es el nuevo lujo",
     imagenes: [
       "/editorial/coverflow/urban-006.webp",

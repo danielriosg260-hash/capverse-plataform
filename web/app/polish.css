@@ -143,16 +143,6 @@
 .polish-page .lab-saved-info .lab-actions { margin-block: .25rem; }
 .polish-page .lab-confirm { padding: .65rem; background: #30241c; border-radius: .5rem; }
 .polish-page .lab-fields label { display: grid; }
-.polish-archive { margin-block-start: var(--space-xl); scroll-margin-top: 8rem; display: grid; gap: 1rem; }
-.polish-archive header h2 { font: 900 clamp(1.8rem, 4vw, 3.65rem)/1 var(--font-editorial); letter-spacing: -.065em; }
-.polish-archive header p { margin-top: .5rem; color: var(--silver); }
-.polish-archive details { border-radius: .85rem; margin-block-end: .65rem; background: var(--polish-surface); }
-.polish-archive summary { cursor: pointer; padding: .8rem 1rem; font-weight: 750; min-height: 2.75rem; }
-.polish-archive details[open] summary { border-bottom: 1px solid var(--polish-line); }
-.polish-archive-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: clamp(.6rem, 2vw, 1.2rem); padding: clamp(.65rem, 2vw, 1.25rem); }
-.polish-archive-pair figure { display: grid; place-items: center; background: #1b2016; border-radius: .65rem; padding: .55rem; }
-.polish-archive-pair img { width: min(100%, 15rem); height: auto; }
-.polish-archive-pair a { min-height: 2.75rem; display: flex; align-items: center; gap: .25rem; color: var(--polish-accent); font-size: .82rem; }
 
 @media (hover: hover) {
   .polish-masthead-link:hover { background: #293419; border-color: var(--polish-accent); }
@@ -178,7 +168,7 @@
   ::view-transition-new(.polish-heading-in) { animation: capverse-arrive 295ms var(--motion-glide) both; }
   .polish-loading-track::after { animation: polish-load 1.3s ease-in-out infinite; }
   .polish-page .product-figure-media img { animation: polish-photo 245ms var(--motion-glide) both; }
-  .polish-page .polish-feedback:not(:empty), .polish-archive details[open] .polish-archive-pair { animation: capverse-arrive 260ms var(--motion-glide); }
+  .polish-page .polish-feedback:not(:empty) { animation: capverse-arrive 260ms var(--motion-glide); }
   .polish-page :is(.action, .polish-masthead-link):active { scale: .98; }
   @supports (animation-timeline: view()) {
     .polish-page .catalog-grid > li { animation: none; }
