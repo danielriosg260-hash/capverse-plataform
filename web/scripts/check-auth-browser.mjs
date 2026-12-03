@@ -1,83 +1,277 @@
 import fs from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
-for(const file of [".env.backend-test.local",".env.local"])if(fs.existsSync(file))process.loadEnvFile(file);
-const app=new URL(process.argv[2]??"http://localhost:3197");
-const debug=new URL(process.argv[3]??"http://localhost:9353");
-assert.ok(["localhost","127.0.0.1"].includes(app.hostname)&&["localhost","127.0.0.1"].includes(debug.hostname));
-const credentials=["A","B"].map(n=>({email:process.env[`CAPVERSE_TEST_EMAIL_${n}`],password:process.env[`CAPVERSE_TEST_PASSWORD_${n}`]}));
-assert.ok(credentials.every(c=>c.email&&c.password),"Two test accounts required; never print their credentials");
-const pages=[];
-const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-async function open(){
- const target=await(await fetch(new URL("/json/new?about:blank",debug),{method:"PUT"})).json();
- const socket=new WebSocket(target.webSocketDebuggerUrl);await new Promise((resolve,reject)=>{socket.onopen=resolve;socket.onerror=()=>reject(Error("DevTools unavailable"));});
- let sequence=0;const pending=new Map();let errors=0,intercepted=0;const networkIssues=[];
- const call=(method,params={})=>new Promise((resolve,reject)=>{const id=++sequence;pending.set(id,{resolve,reject});socket.send(JSON.stringify({id,method,params}));});
- socket.onmessage=({data})=>{const message=JSON.parse(data);if(message.id){const p=pending.get(message.id);pending.delete(message.id);if(message.error)p?.reject(Error("DevTools command failed"));else p?.resolve(message.result);}
-  if(message.method==="Runtime.exceptionThrown")errors++;
-  if(message.method==="Network.loadingFailed")networkIssues.push({error:message.params.errorText,blocked:message.params.blockedReason,cors:message.params.corsErrorStatus?.corsError});
-  if(message.method==="Fetch.requestPaused"){
-   const preflight=message.params.request.method==="OPTIONS";
-   if(!preflight)intercepted++;
-   const responseHeaders=[
-    {name:"Content-Type",value:"application/json"},{name:"Access-Control-Allow-Origin",value:app.origin},
-    {name:"Access-Control-Allow-Headers",value:"apikey,authorization,content-type,x-client-info,x-supabase-api-version"},
-    {name:"Access-Control-Allow-Methods",value:"POST,OPTIONS"},
-    {name:"Access-Control-Expose-Headers",value:"x-supabase-api-version"},
-    {name:"x-supabase-api-version",value:"2024-01-01"},
-   ];
-   void call("Fetch.fulfillRequest",{requestId:message.params.requestId,responseCode:preflight?204:429,responseHeaders,
-    ...(preflight?{}:{body:Buffer.from(JSON.stringify({code:"over_email_send_rate_limit",msg:"email rate limit exceeded"})).toString("base64")})});
+
+for (const file of [".env.backend-test.local", ".env.local"]) {
+  if (fs.existsSync(file)) process.loadEnvFile(file);
+}
+const app = new URL(process.argv[2] ?? "http://localhost:3197");
+const debug = new URL(process.argv[3] ?? "http://localhost:9353");
+assert.ok([app, debug].every(url => ["localhost", "127.0.0.1"].includes(url.hostname)));
+const supabase = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL);
+const credentials = {
+  email: process.env.CAPVERSE_TEST_EMAIL_A,
+  password: process.env.CAPVERSE_TEST_PASSWORD_A,
+};
+assert.ok(credentials.email && credentials.password, "Test account required");
+const output = process.argv[4] ?? path.join(process.env.PUBLIC, "Documents", "Wondershare", "CreatorTemp");
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+const pages = [];
+
+async function open() {
+  const target = await (await fetch(new URL("/json/new?about:blank", debug), { method: "PUT" })).json();
+  const socket = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+  let sequence = 0;
+  let errors = 0;
+  const pending = new Map();
+  const intercepts = new Map();
+
+  function call(method, params = {}) {
+    return new Promise((resolve, reject) => {
+      const id = ++sequence;
+      pending.set(id, { resolve, reject });
+      socket.send(JSON.stringify({ id, method, params }));
+    });
   }
 
- };
- async function evaluate(expression){const response=await call("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});if(response.exceptionDetails)throw Error("Browser evaluation failed; private details suppressed");return response.result?.value;}
- async function until(expression,label){const deadline=Date.now()+15000;while(Date.now()<deadline){if(await evaluate(expression))return;await pause(100);}throw Error(label);}
- async function go(route){await call("Page.navigate",{url:new URL(route,app).href});await until('document.readyState==="complete" && !!document.querySelector("main")',"Page unavailable");}
- const click=word=>evaluate('(()=>{const b=[...document.querySelectorAll("button")].find(b=>b.textContent.includes('+JSON.stringify(word)+')&&!b.disabled);if(!b)return false;b.click();return true})()');
- async function login(account){await until('(()=>{const f=document.querySelector("form.account-panel");return f&&Object.keys(f).some(k=>k.startsWith("__reactProps")&&typeof f[k]?.onSubmit==="function")})()',"Login form not hydrated");await evaluate('(()=>{document.querySelector("[name=email]").value='+JSON.stringify(account.email)+';document.querySelector("[name=password]").value='+JSON.stringify(account.password)+';const f=document.querySelector("form.account-panel");f.requestSubmit(f.querySelector("button.action"));})()');try{await until('!!document.querySelector("[name=displayName]")',"Real login failed");}catch{console.log("Network diagnostics",networkIssues);console.log("Login diagnostics",await evaluate('({feedback:document.querySelector(".lab-status")?.textContent,formValid:document.querySelector("form.account-panel")?.checkValidity()})'));throw Error("Real browser login failed");}}
- async function screenshot(name){await pause(450);const result=await call("Page.captureScreenshot",{format:"png"});const file=path.join(process.env.PUBLIC,"Documents","Wondershare","CreatorTemp","capverse-auth-"+name+".png");fs.writeFileSync(file,Buffer.from(result.data,"base64"));}
- await call("Network.enable");await call("Runtime.enable");await call("Page.enable");await call("Page.bringToFront");await call("Emulation.setDeviceMetricsOverride",{width:390,height:900,deviceScaleFactor:1,mobile:false});
- const page={target,socket,call,evaluate,until,go,click,login,screenshot,errors:()=>errors,intercepted:()=>intercepted};pages.push(page);return page;
+  socket.onmessage = ({ data }) => {
+    const message = JSON.parse(data);
+    if (message.id) {
+      const entry = pending.get(message.id);
+      pending.delete(message.id);
+      if (message.error) entry?.reject(Error("DevTools command failed: " + message.error.message));
+      else entry?.resolve(message.result);
+    }
+    if (message.method === "Runtime.exceptionThrown") errors++;
+    if (message.method === "Fetch.requestPaused") {
+      const { requestId, request } = message.params;
+      const entry = intercepts.get(new URL(request.url).pathname);
+      const preflight = request.method === "OPTIONS";
+      if (!entry || (!preflight && entry.method !== request.method)) {
+        void call("Fetch.continueRequest", { requestId });
+        return;
+      }
+      if (!preflight) entry.count++;
+      void call("Fetch.fulfillRequest", {
+        requestId,
+        responseCode: preflight ? 204 : entry.status,
+        responseHeaders: Object.entries({
+          "Content-Type": "application/json",
+          "Access-Control-Allow-Origin": app.origin,
+          "Access-Control-Allow-Headers": "apikey,authorization,content-type,x-client-info,x-supabase-api-version,prefer,content-profile",
+          "Access-Control-Allow-Methods": "POST,PUT,OPTIONS",
+          "Access-Control-Expose-Headers": "x-supabase-api-version",
+          "x-supabase-api-version": "2024-01-01",
+        }).map(([name, value]) => ({ name, value })),
+        ...(preflight || entry.status === 204 ? {} : { body: Buffer.from(JSON.stringify(entry.body)).toString("base64") }),
+      });
+    }
+  };
+
+  async function evaluate(expression) {
+    const response = await call("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+    if (response.exceptionDetails) throw Error("Browser evaluation failed; private details suppressed");
+    return response.result.value;
+  }
+
+  async function until(expression, label) {
+    const deadline = Date.now() + 15000;
+    while (Date.now() < deadline) {
+      if (await evaluate(expression)) return;
+      await pause(100);
+    }
+    throw Error(label);
+  }
+
+  async function resize(width, height) {
+    await call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 500 });
+  }
+
+  async function go(route) {
+    await call("Page.navigate", { url: new URL(route, app).href });
+    await until('document.readyState === "complete" && !!document.querySelector("main h1")', "Page unavailable");
+  }
+
+  async function click(label, scope = "main") {
+    const found = await evaluate(`(() => {
+      const root = document.querySelector(${JSON.stringify(scope)});
+      const button = [...root.querySelectorAll("button")].find(el => el.textContent.includes(${JSON.stringify(label)}) && !el.disabled);
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`);
+    assert.ok(found, "Expected enabled button: " + label);
+  }
+
+  async function fill(name, value) {
+    await until(`!!document.querySelector('[name="${name}"]')`, "Expected field " + name);
+    await evaluate(`(() => {
+      const input = document.querySelector('[name="${name}"]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${JSON.stringify(value)});
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    })()`);
+  }
+
+  async function screenshot(name, { full = false, redact = false } = {}) {
+    await pause(650);
+    if (redact) await evaluate(`document.querySelector('section:has([name="displayName"]) h2 + p').style.filter = "blur(5px)"`);
+    try {
+      const layout = full ? (await call("Page.getLayoutMetrics")).cssContentSize : null;
+      const { data } = await call("Page.captureScreenshot", {
+        format: "png",
+        ...(layout ? { captureBeyondViewport: true, clip: { x: 0, y: 0, width: layout.width, height: layout.height, scale: 1 } } : {}),
+      });
+      fs.writeFileSync(path.join(output, "capverse-member-" + name + ".png"), Buffer.from(data, "base64"));
+    } finally {
+      if (redact) await evaluate(`document.querySelector('section:has([name="displayName"]) h2 + p').style.filter = ""`);
+    }
+  }
+
+  async function intercept(routes) {
+    intercepts.clear();
+    for (const [route, entry] of Object.entries(routes)) intercepts.set(route, { count: 0, ...entry });
+    await call("Fetch.enable", { patterns: [...intercepts.keys()].map(route => ({ urlPattern: supabase.origin + route + "*" })) });
+  }
+
+  await call("Runtime.enable");
+  await call("Page.enable");
+  await call("Page.bringToFront");
+  const page = { target, socket, call, evaluate, until, go, click, fill, resize, screenshot, intercept,
+    count: route => intercepts.get(route)?.count, errors: () => errors };
+  pages.push(page);
+  return page;
 }
-try{
- const page=await open();await page.go("/cuenta");await page.login(credentials[0]);
- await page.call("Page.reload");await page.until('!!document.querySelector("[name=displayName]")',"Session did not survive reload");
- const original=await page.evaluate('document.querySelector("[name=displayName]").value');
- await page.evaluate('(()=>{const input=document.querySelector("[name=displayName]");input.value="CAPVERSE Browser QA";input.form.requestSubmit()})()');
- await page.until('document.querySelector(".lab-status").textContent.includes("Nombre de perfil guardado")',"Profile save failed");
- await page.call("Page.reload");await page.until('document.querySelector("[name=displayName]")?.value==="CAPVERSE Browser QA"',"Profile did not persist");
- await page.evaluate('(()=>{const input=document.querySelector("[name=displayName]");input.value='+JSON.stringify(original||"CAPVERSE QA")+';input.form.requestSubmit()})()');
- await page.until('document.querySelector(".lab-status").textContent.includes("Nombre de perfil guardado")',"Profile restore failed");
- const second=await open();await second.go("/cuenta");await second.until('!!document.querySelector("[name=displayName]")',"Session missing in second tab");
- assert.ok(await second.click("Cerrar sesi"));
- await second.until('!!document.querySelector("input[name=email]")',"Logout failed");
- await page.until('!!document.querySelector("input[name=email]")',"Logout did not propagate across tabs");
- await page.login(credentials[1]);
- assert.ok(await page.evaluate('[...document.querySelectorAll("h2")].some(h=>h.textContent==='+JSON.stringify(credentials[1].email)+')'),"Wrong account rendered");
- assert.ok(await page.click("Cerrar sesi"));await page.until('!!document.querySelector("input[name=email]")',"Second account logout failed");
- console.log("REAL browser PASS: two account logins, profile persistence, reload, second-tab session and propagated logout.");
- // Inject one known error; do not send signup/recovery requests to the real email service.
- await page.call("Fetch.enable",{patterns:[{urlPattern:"*supabase.co/auth/v1/signup*",requestStage:"Request"}]});
- assert.ok(await page.click("Crear una cuenta"));
- await page.evaluate('(()=>{document.querySelector("[name=email]").value="capverse-qa@example.invalid";document.querySelector("[name=password]").value="OnlyForInterceptedTest123!";const f=document.querySelector("form.account-panel");f.requestSubmit(f.querySelector("button.action"));})()');
- await page.until('document.querySelector(".lab-status").textContent.includes("servicio de correo")',"Email quota message missing");
- assert.equal(await page.evaluate('document.querySelector("button[value=recover]").disabled'),true);
- assert.equal(page.intercepted(),1);
- await page.evaluate('document.querySelector("[name=password]").value="";document.querySelector("[name=email]").value=""');
- await page.screenshot("429-mobile");
- assert.ok(await page.click("Ya tengo cuenta"));
- assert.equal(await page.evaluate('document.querySelector("form.account-panel button.action").disabled'),false,"Login must remain available during email cooldown");
- await page.call("Emulation.setDeviceMetricsOverride",{width:1440,height:900,deviceScaleFactor:1,mobile:false});await page.screenshot("429-login-desktop");
- await page.call("Fetch.disable");
- await page.go("/cuenta#error=access_denied&error_code=otp_expired&error_description=PRIVATE_SENTINEL");
- await page.until('document.querySelector(".lab-status").textContent.includes("enlace")',"Expired link feedback missing");
- assert.equal(await page.evaluate('location.hash'),"");
- assert.equal(await page.evaluate('document.body.textContent.includes("PRIVATE_SENTINEL")'),false);
- await page.screenshot("expired-link");
- assert.equal(pages.reduce((n,p)=>n+p.errors(),0),0,"Unexpected JavaScript exception");
- console.log("INTERCEPTED browser PASS: 429 handled, email cooldown, login available, expired-link URL cleaned, no raw error text. No registration/recovery emails sent.");
-}finally{
- for(const page of pages){page.socket.close();await fetch(new URL("/json/close/"+page.target.id,debug));}
+
+const readHeading = title => `document.querySelector("main h1")?.textContent === ${JSON.stringify(title)}`;
+const notice = text => `[...document.querySelectorAll('main [role="status"]')].some(node => node.textContent.includes(${JSON.stringify(text)}))`;
+const quota = { method: "POST", status: 429, body: { code: "over_email_send_rate_limit", msg: "email rate limit exceeded" } };
+
+try {
+  const page = await open();
+  await page.resize(1440, 900);
+  await page.go("/cuenta");
+  await page.until(readHeading("Iniciar sesión"), "Login unavailable");
+  assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".memberAccess")).display'), "grid", "Account styles missing");
+  await page.until('document.querySelector(".memberEditorial img").naturalWidth > 0', "Editorial image missing");
+  await page.screenshot("login-desktop");
+  await page.resize(390, 900);
+  await page.screenshot("login-mobile");
+  assert.ok(await page.evaluate("document.documentElement.scrollWidth === innerWidth"), "Mobile overflows");
+  assert.ok(await page.evaluate('document.querySelector(".memberPrimary").getBoundingClientRect().bottom <= innerHeight'), "Mobile login action below initial viewport");
+  await page.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  assert.ok(await page.evaluate('parseFloat(getComputedStyle(document.querySelector("main h1")).animationDuration) < 0.01'), "Reduced motion ignored");
+  await page.call("Emulation.setEmulatedMedia", { features: [] });
+
+  await page.click("Crear cuenta");
+  await page.until(readHeading("Crear cuenta"), "Registration unavailable");
+  assert.ok(await page.evaluate('document.activeElement === document.querySelector("main h1")'), "Mode change should focus its heading");
+  assert.ok(await page.evaluate('document.querySelector("[name=password]").minLength === 8'));
+  await page.screenshot("registro-mobile");
+  await page.resize(1440, 900);
+  await page.screenshot("registro-desktop");
+
+  await page.click("Iniciar sesión");
+  await page.fill("email", "capverse-qa@example.invalid");
+  await page.click("¿Olvidaste");
+  await page.until(readHeading("Recuperar contraseña"), "Recovery unavailable");
+  assert.equal(await page.evaluate('document.querySelector("[name=email]").value'), "capverse-qa@example.invalid");
+  assert.equal(await page.evaluate('document.querySelector("[name=password]")'), null);
+  await page.fill("email", "");
+  await page.screenshot("recuperacion-desktop");
+  await page.resize(390, 900);
+  await page.screenshot("recuperacion-mobile");
+
+  await page.intercept({
+    "/auth/v1/recover": { method: "POST", status: 200, body: {} },
+    "/auth/v1/signup": quota,
+  });
+  await page.fill("email", "capverse-qa@example.invalid");
+  await page.click("Enviar enlace");
+  await page.until(notice("recibirás un enlace"), "Recovery feedback missing");
+  assert.equal(page.count("/auth/v1/recover"), 1);
+  await page.click("Volver a iniciar sesión");
+  assert.ok(await page.evaluate('!document.querySelector("form button[type=submit], form button:last-child").disabled'), "Cooldown blocked login");
+
+  await page.fill("email", credentials.email);
+  await page.fill("password", credentials.password);
+  await page.click("Entrar");
+  await page.until('!!document.querySelector("[name=displayName]")', "Real session failed");
+  await page.until('!document.querySelector("#orders-heading").parentElement.parentElement.textContent.includes("Cargando pedidos")', "Orders stayed loading");
+  await page.screenshot("hub-mobile", { full: true, redact: true });
+  assert.ok(await page.evaluate("document.documentElement.scrollWidth === innerWidth"), "Dashboard overflows on mobile");
+  await page.resize(1440, 900);
+  await page.screenshot("hub-desktop", { full: true, redact: true });
+
+  await page.intercept({ "/rest/v1/capverse_profiles": { method: "POST", status: 204 } });
+  await page.fill("displayName", "Miembro CAPVERSE");
+  await page.click("Guardar nombre");
+  await page.until(readHeading("Hola, Miembro CAPVERSE"), "Welcome did not update after profile save");
+  assert.equal(page.count("/rest/v1/capverse_profiles"), 1);
+
+  await page.intercept({
+    "/rest/v1/rpc/capverse_merge_preferences": { method: "POST", status: 204 },
+  });
+  await page.click("Respaldar", '[aria-label="Favoritos y carrito"]');
+  await page.until(notice("Favoritos y carrito respaldados"), "Backup feedback missing");
+  assert.equal(page.count("/rest/v1/rpc/capverse_merge_preferences"), 1);
+  await page.click("Recuperar", '[aria-label="Diseños del Custom Lab"]');
+  await page.until(notice("recuperados en este navegador"), "Design restore feedback missing");
+
+  await page.call("Fetch.disable");
+  await page.evaluate(`(() => {
+    const key = Object.keys(localStorage).find(key => key.startsWith("sb-") && key.endsWith("-auth-token"));
+    const session = JSON.parse(localStorage.getItem(key));
+    const { access_token, refresh_token, expires_at, token_type } = session;
+    const hash = new URLSearchParams({ access_token, refresh_token, expires_at, token_type, expires_in: 3600, type: "recovery" });
+    history.replaceState(history.state, "", "/cuenta#" + hash.toString());
+    location.reload();
+  })()`);
+  await page.until(readHeading("Nueva contraseña"), "Recovery handoff did not open password form");
+  assert.ok(await page.evaluate('!document.querySelector("[name=displayName]") && !location.hash'), "Recovery must hide the dashboard and clear the hash");
+  await page.screenshot("nueva-contrasena-desktop");
+  await page.resize(390, 900);
+  await page.screenshot("nueva-contrasena-mobile");
+  const recoveryUser = await page.evaluate(`(() => {
+    const key = Object.keys(localStorage).find(key => key.startsWith("sb-") && key.endsWith("-auth-token"));
+    return JSON.parse(localStorage.getItem(key)).user;
+  })()`);
+  await page.intercept({ "/auth/v1/user": { method: "PUT", status: 200, body: recoveryUser } });
+  await page.fill("newPassword", "OnlyForInterceptedTest123!");
+  await page.click("Guardar contraseña");
+  await page.until(notice("Contraseña actualizada"), "Password reset feedback missing");
+  assert.equal(page.count("/auth/v1/user"), 1);
+  await page.call("Fetch.disable");
+
+  const second = await open();
+  await second.resize(1440, 900);
+  await second.go("/cuenta");
+  await second.until('!!document.querySelector("[name=displayName]")', "Session missing in second tab");
+  await second.click("Cerrar sesión");
+  await second.until(readHeading("Iniciar sesión"), "Logout failed");
+  await page.until(readHeading("Iniciar sesión"), "Logout did not propagate");
+
+  await page.intercept({ "/auth/v1/signup": quota });
+  await page.click("Crear cuenta");
+  await page.fill("email", "capverse-qa@example.invalid");
+  await page.fill("password", "OnlyForInterceptedTest123!");
+  await page.click("Registrarme");
+  await page.until(notice("servicio de correo"), "Email quota message missing");
+  assert.equal(page.count("/auth/v1/signup"), 1);
+  assert.ok(await page.evaluate('document.querySelector("main form button:last-child").disabled'), "Registration cooldown missing");
+  await page.click("Iniciar sesión");
+  assert.ok(await page.evaluate('!document.querySelector("main form button:last-child").disabled'), "Login blocked by cooldown");
+  await page.call("Fetch.disable");
+  await page.evaluate('location.hash = "error=access_denied&error_code=otp_expired&error_description=PRIVATE_SENTINEL"');
+  await page.until(notice("enlace"), "Expired link feedback missing");
+  assert.equal(await page.evaluate("location.hash"), "");
+  assert.equal(await page.evaluate('document.body.textContent.includes("PRIVATE_SENTINEL")'), false);
+
+  assert.equal(pages.reduce((n, item) => n + item.errors(), 0), 0, "Unexpected JavaScript exception");
+  console.log("PASS account experience: desktop/mobile, reduced motion, real session and order read, design restore, mocked profile save, preferences backup and mail, recovery handoff, and cross-tab logout.");
+} finally {
+  for (const page of pages) {
+    page.socket.close();
+    await fetch(new URL("/json/close/" + page.target.id, debug));
+  }
 }

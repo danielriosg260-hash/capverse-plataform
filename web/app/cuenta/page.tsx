@@ -1,9 +1,9 @@
 import { Account } from "@/components/commerce/Account";
+import "@/components/commerce/Account.css";
 
-export const metadata = { title: "Mi cuenta | CAPVERSE" };
+export const metadata = { title: "Mi cuenta · CAPVERSE Member Hub" };
 export default function Page() {
-  return <main id="contenido" tabIndex={-1} className="editorial-page shell">
-    <header className="editorial-header"><h1>Mi cuenta.</h1></header>
+  return <main id="contenido" tabIndex={-1} className="memberPage">
     <Account />
   </main>;
 }

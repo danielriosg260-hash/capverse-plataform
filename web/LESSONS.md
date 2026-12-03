@@ -32,3 +32,4 @@
 
 - Auth: clasificar error.code/status, sin mostrar message crudo. Un límite de correo no debe bloquear login; el temporizador local no implica que se haya repuesto la cuota remota.
 - Los formularios con contraseñas deben usar method=post y las pruebas de navegador deben esperar a su hidratación antes de enviarlos. La longitud mínima de registro no debe impedir login de cuentas ya existentes.
+- En Cuenta, importar CSS con clases prefijadas desde la ruta. Tailwind/Turbopack emitió selectores de un módulo sin sus nombres exportados, aunque build pasó. Verificar CSS computado y capturas en el build de producción.
