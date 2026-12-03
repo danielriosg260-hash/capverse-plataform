@@ -1,51 +1,54 @@
 const ribbonDuration = 3140;
-const sampleCount = 90;
-
-type PathPoint = { x: number; y: number; tilt: number; turn: number; distance: number };
-
-function makePath(width: number, height: number, tileWidth: number) {
-  const points: PathPoint[] = [];
-  const margin = tileWidth * .78;
-  const start = tileWidth * .2;
-  for (let i = 0; i <= sampleCount; i++) {
-    const x = start + (width + margin - start) * i / sampleCount;
-    const bend = Math.max(0, Math.min(1, (x / width - .32) / .36));
-    const turn = Math.sin(Math.PI * bend);
-    const y = height * (.245 + .486 * bend * bend * (3 - 2 * bend));
-    const previous = points.at(-1);
-    const tilt = Math.atan2(height * .486 * 6 * bend * (1 - bend), width * .36);
-    points.push({ x, y, turn, tilt, distance: previous ? previous.distance + Math.hypot(x - previous.x, y - previous.y) : 0 });
-  }
-  return points;
-}
+const sampleCount = 72;
 
 export function startRibbon(dialog: HTMLDialogElement, started: number, tiles: readonly HTMLElement[]) {
   let animations: Animation[] = [];
 
   function animate() {
-    animations.forEach((animation) => animation.cancel());
+    animations.forEach(animation => animation.cancel());
     animations = [];
+
     const width = dialog.clientWidth;
     const height = dialog.clientHeight;
     const tileWidth = tiles[0]?.offsetWidth ?? 0;
     if (!width || !height || !tileWidth) throw Error("Welcome viewport is not available");
 
-    const path = makePath(width, height, tileWidth);
-    const length = path[path.length - 1].distance;
-    const interval = tileWidth * 1.03;
-    const speed = (length + interval * (tiles.length - 1)) / ribbonDuration;
-    const keyframes: Keyframe[] = path.map(({ distance, x, y, tilt, turn }) => ({
-      offset: distance / length,
-      transform: `translate3d(${x - width / 2}px, ${y - height / 2}px, ${turn * 95}px)
-        translate(-50%, -50%) rotateZ(${tilt * 180 / Math.PI * .86}deg) rotateY(${turn * -43}deg)
-        rotateX(${turn * 15}deg) scale(${.93 + turn * .14})`,
-      filter: `blur(${turn * 2.1}px) brightness(${.83 + turn * .47})`,
-    }));
+    // Reserve space for the whole rotating silhouette, plus perspective and parallax.
+    const margin = tileWidth * .82 + 16;
+    const distance = width + 2 * margin;
+    const spacing = tileWidth * 1.32;
+    const speed = (distance + spacing * (tiles.length - 1)) / ribbonDuration;
     const elapsed = performance.now() - started;
+
     for (const [index, tile] of tiles.entries()) {
+      const depth = [0, 1, .35][index % 3];
+      const phase = index * Math.PI * .63;
+      const keyframes = Array.from({ length: sampleCount + 1 }, (_, step): Keyframe => {
+        const progress = step / sampleCount;
+        const x = distance * progress - margin;
+        const bend = Math.max(0, Math.min(1, (x / width - .18) / .66));
+        const descend = bend * bend * (3 - 2 * bend);
+        const wave = Math.sin(progress * Math.PI * 2 + phase);
+        const arc = Math.sin(bend * Math.PI);
+        const y = height * (.32 + .33 * descend) + wave * tileWidth * .044;
+        const roll = -8 + arc * 16 + wave * 4;
+        const yaw = 11 * Math.cos(progress * Math.PI + phase * .25);
+        const pitch = Math.sin(progress * Math.PI * 2 + phase) * 6;
+        const z = -depth * 50 + arc * 34;
+        const scale = .97 - depth * .08 + arc * .055;
+
+        return {
+          offset: progress,
+          visibility: "visible",
+          transform: `translate3d(${x}px, ${y}px, ${z}px) translate(-50%, -50%)
+            rotateZ(${roll}deg) rotateY(${yaw}deg) rotateX(${pitch}deg) scale(${scale})`,
+          opacity: 1 - depth * .13,
+        };
+      });
+
       const animation = tile.animate(keyframes, {
-        duration: length / speed,
-        delay: interval * index / speed,
+        duration: distance / speed,
+        delay: spacing * index / speed,
         fill: "forwards",
       });
       animation.currentTime = elapsed;
@@ -57,14 +60,33 @@ export function startRibbon(dialog: HTMLDialogElement, started: number, tiles: r
     try { animate(); }
     catch { dialog.parentElement?.dispatchEvent(new Event("capverse:welcome-end")); }
   }
+
+  function parallax(event: PointerEvent) {
+    if (event.pointerType !== "mouse") return;
+    const x = event.clientX / dialog.clientWidth - .5;
+    const y = event.clientY / dialog.clientHeight - .5;
+    dialog.style.setProperty("--entry-x", `${x * 24}px`);
+    dialog.style.setProperty("--entry-y", `${y * 18}px`);
+  }
+
+  function resetParallax() {
+    dialog.style.removeProperty("--entry-x");
+    dialog.style.removeProperty("--entry-y");
+  }
+
   try { animate(); }
   catch (error) {
-    animations.forEach((animation) => animation.cancel());
+    animations.forEach(animation => animation.cancel());
     throw error;
   }
   window.addEventListener("resize", resize);
+  dialog.addEventListener("pointermove", parallax);
+  dialog.addEventListener("pointerleave", resetParallax);
   return () => {
     window.removeEventListener("resize", resize);
-    animations.forEach((animation) => animation.cancel());
+    dialog.removeEventListener("pointermove", parallax);
+    dialog.removeEventListener("pointerleave", resetParallax);
+    resetParallax();
+    animations.forEach(animation => animation.cancel());
   };
 }

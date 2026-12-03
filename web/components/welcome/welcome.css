@@ -18,7 +18,7 @@ html:has([data-capverse-welcome][data-active]) {
   overflow: hidden;
   isolation: isolate;
   color: #f1f3ed;
-  background: #07090d;
+  background: #080a07;
 }
 
 .capverse-entry-gate[data-active] .capverse-entry-layer {
@@ -29,47 +29,84 @@ html:has([data-capverse-welcome][data-active]) {
 .capverse-entry-layer::backdrop { background: transparent; }
 
 .capverse-entry-light,
+.capverse-entry-glass,
+.capverse-entry-dust,
 .capverse-entry-ribbon {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
 .capverse-entry-light {
+  inset: -12%;
   background:
-    radial-gradient(ellipse at 52% 47%, #67744978, transparent 38%),
-    linear-gradient(153deg, #46557945, transparent 32%, #809d412e 66%, transparent 92%),
-    radial-gradient(ellipse at 75% 76%, #222d45, #07090d 64%);
+    radial-gradient(ellipse at 19% 34%, #6774408c, transparent 45%),
+    radial-gradient(ellipse at 73% 67%, #647d3380, transparent 45%),
+    radial-gradient(ellipse at 57% 15%, #44574b80, transparent 48%),
+    radial-gradient(ellipse at 54% 52%, #242b1a, #080a07 73%);
+  translate: calc(var(--entry-x, 0px) * -.6) calc(var(--entry-y, 0px) * -.6);
+  transition: translate .5s ease-out;
   animation: capverse-entry-sweep 3.7s ease-in-out both;
 }
+.capverse-entry-glass {
+  inset: 0 -8%;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse at 50% 115%, #c8fa5822, transparent 60%),
+    linear-gradient(156deg, transparent 30%, #e4ffc512 45%, transparent 61%);
+  translate: calc(var(--entry-x, 0px) * -.35) calc(var(--entry-y, 0px) * -.35);
+  transition: translate .5s ease-out;
+}
+.capverse-entry-glass::before {
+  content: "";
+  width: 110%;
+  height: 50%;
+  border: 1px solid #d9f5ae20;
+  border-radius: 50%;
+  background: linear-gradient(165deg, #f1ffdd10, transparent 46%, #cbe88f12 69%, transparent);
+  backdrop-filter: blur(12px);
+  mask-image: linear-gradient(90deg, transparent 6%, black 27% 72%, transparent 94%);
+  transform: translateY(11%) rotate(13deg);
+}
+.capverse-entry-dust {
+  inset: -4%;
+  background:
+    radial-gradient(circle at 9% 36%, #ecffb999 0 1px, transparent 2px),
+    radial-gradient(circle at 17% 71%, #bfdd7077 0 1px, transparent 2px),
+    radial-gradient(circle at 25% 23%, #e8efce66 0 1px, transparent 2px),
+    radial-gradient(circle at 34% 78%, #ebffc988 0 1.5px, transparent 3px),
+    radial-gradient(circle at 42% 39%, #dcff9c55 0 1px, transparent 2px),
+    radial-gradient(circle at 51% 19%, #e7ffc661 0 1px, transparent 2px),
+    radial-gradient(circle at 58% 70%, #dbff9566 0 1px, transparent 2px),
+    radial-gradient(circle at 66% 31%, #f3ffec99 0 1px, transparent 2px),
+    radial-gradient(circle at 73% 80%, #c5ed9355 0 1px, transparent 2px),
+    radial-gradient(circle at 77% 41%, #d9ff9a88 0 1.5px, transparent 3px),
+    radial-gradient(circle at 85% 66%, #e2ffc577 0 1px, transparent 2px),
+    radial-gradient(circle at 92% 28%, #d5ef9a66 0 1px, transparent 2px);
+  translate: calc(var(--entry-x, 0px) * .45) calc(var(--entry-y, 0px) * .45);
+  transition: translate .5s ease-out;
+  animation: capverse-entry-drift 4.55s ease-in-out both;
+}
 .capverse-entry-ribbon {
-  perspective: 900px;
+  perspective: 1150px;
   perspective-origin: 52% 48%;
+  translate: var(--entry-x, 0px) var(--entry-y, 0px);
+  transition: translate .32s ease-out;
 }
 .capverse-entry-tile {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: clamp(15rem, 32vw, 34rem);
-  aspect-ratio: 1.52;
-  transform: translate3d(-150vw, 0, 0);
-  overflow: hidden;
+  left: 0;
+  top: 0;
+  width: min(27vw, 39svh, 27rem);
+  aspect-ratio: 1;
+  visibility: hidden;
   backface-visibility: hidden;
-  background: linear-gradient(145deg, #526079, #141725 65%);
-  border: 1px solid #dbe6f38c;
-  border-radius: .45rem;
-  box-shadow: 0 25px 48px #000a, inset 0 0 1px #f2f7ff;
 }
 .capverse-entry-tile img {
-  object-fit: cover;
-  object-position: center 49%;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 3px #ecffc32b) drop-shadow(0 1.25rem 1.65rem #050704ac);
 }
-.capverse-entry-tile::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(118deg, #eff5ffe6 0%, transparent 22%, transparent 70%, #b7db752f);
-  mix-blend-mode: soft-light;
-}
+
 .capverse-entry-brand {
   position: absolute;
   inset: 0;
@@ -115,6 +152,11 @@ html:has([data-capverse-welcome][data-active]) {
   48% { transform: translate(7%, 5%) scale(1.42); opacity: 1; }
   100% { transform: translate(0, 0) scale(1.25); opacity: .76; }
 }
+@keyframes capverse-entry-drift {
+  0% { transform: translate3d(-1%, 2%, 0); opacity: .25; }
+  48% { opacity: .8; }
+  100% { transform: translate3d(2%, -2%, 0); opacity: .42; }
+}
 @keyframes capverse-entry-wordmark {
   0%, 71% { opacity: 0; transform: scale(1.17); filter: blur(13px); }
   83%, 100% { opacity: 1; transform: scale(1); filter: blur(0); }
@@ -124,8 +166,8 @@ html:has([data-capverse-welcome][data-active]) {
   100% { opacity: 0; }
 }
 @media (max-width: 680px) {
-  .capverse-entry-tile { width: clamp(10rem, 58vw, 17rem); aspect-ratio: 1.24; }
-  .capverse-entry-ribbon { perspective: 720px; }
+  .capverse-entry-tile { width: min(51vw, 39svh, 17rem); }
+  .capverse-entry-ribbon { perspective: 850px; }
 }
 
 .capverse-entry-gate[data-active="fallback"] .capverse-entry-layer { animation-duration: 1.2s; }

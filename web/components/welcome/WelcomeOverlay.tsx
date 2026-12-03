@@ -107,10 +107,12 @@ export function WelcomeOverlay({ images }: { images: readonly string[] }) {
     <div className="capverse-entry-gate" data-capverse-welcome="">
       <dialog ref={layer} className="capverse-entry-layer" aria-label="Bienvenida a CAPVERSE">
         <div className="capverse-entry-light" aria-hidden="true" />
+        <div className="capverse-entry-glass" aria-hidden="true" />
+        <div className="capverse-entry-dust" aria-hidden="true" />
         <div className="capverse-entry-ribbon" aria-hidden="true">
           {images.map((image) => (
             <div className="capverse-entry-tile" data-welcome-tile key={image}>
-              <Image src={image} alt="" fill sizes="(max-width: 680px) 58vw, 32vw" />
+              <Image src={image} alt="" fill unoptimized />
             </div>
           ))}
         </div>
