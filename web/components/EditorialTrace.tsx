@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import "./editorial-trace.css";
 
 const stages = [
@@ -12,8 +12,15 @@ const stages = [
 ] as const;
 
 export type EditorialStudy = {
-  id: string; name: string; slug: string; photo: string; history: string; observation: string;
+  id: string; name: string; slug: string; photo: string; observation: string;
 };
+
+function isBackdrop(event: MouseEvent<HTMLDialogElement>) {
+  if (event.target !== event.currentTarget) return false;
+  const bounds = event.currentTarget.getBoundingClientRect();
+  return event.clientX < bounds.left || event.clientX >= bounds.right
+    || event.clientY < bounds.top || event.clientY >= bounds.bottom;
+}
 
 export function EditorialTrace({ studies }: { studies: readonly EditorialStudy[] }) {
   const [position, selectModel] = useState(0);
@@ -24,6 +31,7 @@ export function EditorialTrace({ studies }: { studies: readonly EditorialStudy[]
   const scene = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const zoom = useRef<HTMLButtonElement>(null);
+  const startedOnBackdrop = useRef(false);
   const study = studies[position];
   const phase = stages[stage];
   const photo = phase.id === "foto";
@@ -61,7 +69,8 @@ export function EditorialTrace({ studies }: { studies: readonly EditorialStudy[]
         <figcaption>
           <span role="status">{study.name} · {phase.note}</span>
           <button type="button" ref={zoom} onClick={() => {
-            setMagnification(matchMedia("(max-width: 800px)").matches ? 140 : 100);
+            setMagnification(matchMedia("(max-width: 800px)").matches ? 160 : 120);
+            startedOnBackdrop.current = false;
             dialog.current?.showModal();
           }}>Ampliar <span aria-hidden="true">↗</span></button>
         </figcaption>
@@ -77,15 +86,18 @@ export function EditorialTrace({ studies }: { studies: readonly EditorialStudy[]
         <Link href={`/producto/${study.slug}`}>Ver ficha de la gorra <span aria-hidden="true">↗</span></Link>
       </div>
     </div>
-    <details className="editorial-trace-history">
-      <summary>Archivo histórico</summary>
-      <ul>{studies.map(item => <li key={item.id}><span>{item.name}</span>
-        <div>{["01", "02"].map((variant, index) => <a key={variant} href={`/svgs/${item.history}-${variant}.svg`}
-          aria-label={`Original ${index + 1} de ${item.name}`}>Original {index + 1} <span aria-hidden="true">↗</span></a>)}</div>
-      </li>)}</ul>
-    </details>
-    <dialog ref={dialog} className="editorial-trace-dialog" aria-labelledby="editorial-trace-dialog-title" onClose={() => zoom.current?.focus({ preventScroll: true })}>
-      <header><h3 id="editorial-trace-dialog-title">{alt}</h3><button type="button" autoFocus onClick={() => dialog.current?.close()}>Cerrar</button></header>
+    <dialog ref={dialog} className="editorial-trace-dialog" aria-labelledby="editorial-trace-dialog-title"
+      onPointerDown={event => { startedOnBackdrop.current = isBackdrop(event); }}
+      onPointerCancel={() => { startedOnBackdrop.current = false; }}
+      onClick={event => {
+        if (startedOnBackdrop.current && isBackdrop(event)) event.currentTarget.close();
+        startedOnBackdrop.current = false;
+      }}
+      onClose={() => zoom.current?.focus({ preventScroll: true })}>
+      <header>
+        <h3 id="editorial-trace-dialog-title">{alt}</h3>
+        <form method="dialog"><button type="submit" autoFocus>Cerrar</button></form>
+      </header>
       <label className="editorial-trace-zoom">Acercamiento
         <input type="range" min={100} max={230} step={10} value={magnification} onChange={event => setMagnification(Number(event.target.value))} />
         <span aria-hidden="true">{magnification} %</span>

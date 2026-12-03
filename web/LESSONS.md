@@ -37,3 +37,4 @@
 - La disponibilidad remota indica stock. La galería debe mostrar la imagen del SKU seleccionado aunque esté agotado y compartir la selección con el estudio y el carrito.
 - Si el catálogo devuelve texto de semilla mal codificado, corregir al leer solo las coincidencias exactas con la semilla conocida. Conservar textos editados, precios y existencias remotos.
 - En el archivo editorial, iniciar el trazado al cargar la lámina. La ampliación debe superar el tamaño de la vista en móvil y devolver el foco al botón al cerrar con Escape.
+- Probar el cierre del visor con clic y toque reales. Usar el formulario nativo `method="dialog"` y ligar el bloqueo de scroll al atributo `open`.

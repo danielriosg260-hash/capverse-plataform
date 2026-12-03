@@ -6,13 +6,13 @@ import { CollectionHeading } from "@/components/catalogo/CollectionStates";
 import { EditorialTrace } from "@/components/EditorialTrace";
 import { productImage } from "@/data/catalogo";
 
-const studies: Record<string, { history: string; observation: string }> = {
-  "urban-001": { history: "urban-cap", observation: "La costura central guía la mirada hacia el emblema y el arco marcado de la visera." },
-  "urban-002": { history: "luxury-mesh", observation: "Los laterales de trama abierta enmarcan un frente limpio y una visera casi recta en la fotografía." },
-  "urban-003": { history: "midnight-shadow", observation: "Los paneles curvos convergen sobre el emblema. La visera corta conserva su borde ondulado." },
-  "urban-004": { history: "gold-label", observation: "El emblema de cuatro puntas marca el centro de la corona sobre la visera ancha." },
-  "urban-005": { history: "street-weaver", observation: "Las puntadas paralelas siguen la curva de la visera, bajo el emblema orbital." },
-  "urban-006": { history: "obsidian-elite", observation: "La corona alta y el bordado oscuro contrastan con la curva profunda de la visera." },
+const studies: Record<string, { observation: string }> = {
+  "urban-001": { observation: "La costura central guía la mirada hacia el emblema y el arco marcado de la visera." },
+  "urban-002": { observation: "Los laterales de trama abierta enmarcan un frente limpio y una visera casi recta en la fotografía." },
+  "urban-003": { observation: "Los paneles curvos convergen sobre el emblema. La visera corta conserva su borde ondulado." },
+  "urban-004": { observation: "El emblema de cuatro puntas marca el centro de la corona sobre la visera ancha." },
+  "urban-005": { observation: "Las puntadas paralelas siguen la curva de la visera, bajo el emblema orbital." },
+  "urban-006": { observation: "La corona alta y el bordado oscuro contrastan con la curva profunda de la visera." },
 };
 
 export const metadata = { title: "Editorial | CAPVERSE" };

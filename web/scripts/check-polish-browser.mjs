@@ -5,12 +5,15 @@ import assert from "node:assert/strict";
 const app = new URL(process.argv[2] ?? "http://localhost:3202");
 const debug = new URL(process.argv[3] ?? "http://localhost:9360");
 const closingOnly = process.argv.includes("--cierre");
-const output = process.argv.slice(4).find(arg => arg !== "--cierre") ?? path.join(process.env.PUBLIC, "Documents", "Wondershare", "CreatorTemp");
+const viewerOnly = process.argv.includes("--visor");
+const output = process.argv.slice(4).find(arg => !arg.startsWith("--")) ?? path.join(process.env.PUBLIC, "Documents", "Wondershare", "CreatorTemp");
 assert.ok([app, debug].every(url => ["localhost", "127.0.0.1"].includes(url.hostname)));
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
-const catalogue = await (await fetch(new URL("/api/catalogue", app))).json();
-assert.equal(catalogue.source, "remote", "Run against the real read-only catalogue");
-assert.equal(catalogue.products.length, 6);
+const catalogue = viewerOnly ? null : await (await fetch(new URL("/api/catalogue", app))).json();
+if (!viewerOnly) {
+  assert.equal(catalogue.source, "remote", "Run against the real read-only catalogue");
+  assert.equal(catalogue.products.length, 6);
+}
 
 async function inTab(width, height, work) {
   const target = await (await fetch(new URL("/json/new?about:blank", debug), { method: "PUT" })).json();
@@ -277,15 +280,61 @@ async function checkTrace(page, label) {
   await page.click(".editorial-trace-phases button:nth-child(2)");
   await page.evaluate('document.querySelector(".editorial-trace-figure").scrollIntoView({behavior:"instant",block:"center"})');
   await page.screenshot("trazo-construccion-" + label);
-  await page.click(".editorial-trace-figure button");
-  await page.until('document.querySelector(".editorial-trace-dialog").open && document.querySelector(".editorial-trace-dialog img").naturalWidth > 0', "Zoom unavailable");
-  if (label === "movil") await page.until('(() => { const viewport = document.querySelector(".editorial-trace-viewport"); return viewport.scrollWidth > viewport.clientWidth; })()', "Mobile art is not magnified");
-  await page.screenshot("trazo-ampliacion-" + label);
-  await page.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
-  await page.call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
-  await page.until('!document.querySelector(".editorial-trace-dialog").open && document.activeElement.matches(".editorial-trace-figure button")', "Zoom did not restore focus");
-  await page.click(".editorial-trace-history summary");
-  assert.equal(await page.evaluate('document.querySelectorAll(".editorial-trace-history[open] a").length'), 12);
+  await checkViewer(page, label);
+}
+
+async function checkViewer(page, label) {
+  const touch = label === "movil";
+  async function tap(x, y) {
+    if (touch) {
+      await page.call("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+      await page.call("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    } else {
+      await page.call("Input.dispatchMouseEvent", { type: "mousePressed", button: "left", clickCount: 1, x, y });
+      await page.call("Input.dispatchMouseEvent", { type: "mouseReleased", button: "left", clickCount: 1, x, y });
+    }
+  }
+  assert.equal(await page.evaluate(`!!document.querySelector('#bocetos details, #bocetos a[href^="/svgs/"]') ||
+    document.querySelector('#bocetos').textContent.includes("Archivo histórico")`), false);
+  await page.evaluate('document.querySelector(".editorial-trace-figure").scrollIntoView({behavior:"instant",block:"center"})');
+  await page.screenshot("trazo-sin-archivo-" + label);
+  for (const method of ["button", "escape", "backdrop"]) {
+    await page.click(".editorial-trace-figure button");
+    await page.until('document.querySelector(".editorial-trace-dialog").open && document.querySelector(".editorial-trace-dialog img").naturalWidth > 0', "Zoom unavailable");
+    await pause(230);
+    const state = await page.evaluate(`(() => {
+      const box = document.querySelector(".editorial-trace-dialog").getBoundingClientRect();
+      return {
+        locked: getComputedStyle(document.documentElement).overflowY === "hidden",
+        centered: Math.abs((box.left + box.right) / 2 - innerWidth / 2) < 3
+          && Math.abs((box.top + box.bottom) / 2 - innerHeight / 2) < 3,
+        scale: document.querySelector(".editorial-trace-dialog img").getBoundingClientRect().width
+          / document.querySelector(".editorial-trace-stage img").getBoundingClientRect().width
+      };
+    })()`);
+    assert.ok(state.locked && state.centered && state.scale > 1.3, "Modal layout or scroll lock failed: " + JSON.stringify(state));
+    const scroll = await page.evaluate("scrollY");
+    const wheel = () => page.call("Input.dispatchMouseEvent", { type: "mouseWheel", x: 3, y: 3, deltaX: 0, deltaY: -340 });
+    await wheel();
+    await pause(170);
+    assert.equal(await page.evaluate("scrollY"), scroll, "Background scrolled with modal open");
+    if (method === "button") {
+      await page.screenshot("trazo-ampliacion-" + label);
+      const { x, y } = await page.evaluate(`(() => { const b = document.querySelector(".editorial-trace-dialog button").getBoundingClientRect();
+        return { x:(b.left + b.right)/2, y:(b.top + b.bottom)/2 }; })()`);
+      await tap(x, y);
+    } else if (method === "escape") {
+      await page.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      await page.call("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    } else {
+      await tap(3, 3);
+    }
+    await page.until('!document.querySelector(".editorial-trace-dialog").open && document.activeElement.matches(".editorial-trace-figure button") && getComputedStyle(document.documentElement).overflowY !== "hidden"', "Modal did not close, unlock, or restore focus: " + method);
+    await wheel();
+    await page.until(`scrollY < ${scroll}`, "Page did not scroll after closing: " + method);
+    await page.evaluate('document.querySelector(".editorial-trace-figure").scrollIntoView({behavior:"instant",block:"center"})');
+  }
+  console.log(label + ": zoom, button, Escape, backdrop, focus and scroll passed");
 }
 
 async function checkPrices(page) {
@@ -330,7 +379,16 @@ async function checkPrices(page) {
   }
 }
 
-if (closingOnly) {
+if (viewerOnly) {
+  for (const [width, height, label] of [[1440, 900, "escritorio"], [390, 844, "movil"]]) {
+    await inTab(width, height, async page => {
+      await page.go("/lookbook#bocetos");
+      await page.click(".editorial-trace-phases button:nth-child(2)");
+      await page.until('document.querySelector(".editorial-trace-stage[data-phase=trazado] img")?.naturalWidth > 0', "Sketch missing");
+      await checkViewer(page, label);
+    });
+  }
+} else if (closingOnly) {
   await inTab(1440, 900, async page => {
     await checkTrace(page, "escritorio");
     await checkPrices(page);
@@ -340,7 +398,7 @@ if (closingOnly) {
     await page.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     assert.equal(await page.evaluate('getComputedStyle(document.querySelector(".editorial-trace-stroke")).animationName'), "none");
   });
-  console.log("PASS 12 SVG, 6 photographs, 12 historical links, zoom, keyboard and reduced motion.");
+  console.log("PASS 12 SVG, 6 photographs, viewer and reduced motion.");
 } else {
 await checkCollection(1440, 900, "escritorio");
 await checkCollection(390, 844, "movil");
