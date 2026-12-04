@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#152532" />
+    <meta name="description" content="CAP DASH: una aventura arcade original de CAPVERSE." />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>CAP DASH — CAPVERSE ARCADE</title>
+  </head>
+  <body>
+    <main id="game-shell" aria-label="CAP DASH, videojuego arcade">
+      <div id="game-canvas" role="img" aria-roledescription="videojuego" aria-label="Mundo de juego CAP DASH"></div>
+      <div class="grain" aria-hidden="true"></div>
+      <header class="topbar">
+        <a class="brand" href="#inicio" aria-label="CAPVERSE Arcade"><span class="brand-mark">C</span><span>CAPVERSE <small>ARCADE</small></span></a>
+        <div class="build-tag"><i></i> URBAN STREETS <span>·</span> BUILD LOCAL</div>
+        <div class="header-actions"><button id="audio-button" class="icon-button" type="button" aria-label="Silenciar audio" title="Silenciar audio"><span>♪</span></button><button id="pause-button" class="icon-button" type="button" aria-label="Pausar partida" title="Pausar partida" hidden><span>Ⅱ</span></button></div>
+      </header>
+
+      <section id="launch-screen" class="launch-screen" aria-labelledby="game-title">
+        <div class="launch-copy">
+          <p class="eyebrow"><span></span> CAPVERSE ARCADE <b>CAMPAÑA · 10 KM</b></p>
+          <h1 id="game-title">CAP<br /><em>DASH.</em></h1>
+          <p class="tagline">LA CIUDAD DESPIERTA. TÚ TAMBIÉN.</p>
+          <p class="intro">Dos estilos, una sola ruta: salta por los tejados de Urban Streets y toma el último bus hacia Distrito Cero.</p>
+          <button id="start-button" class="start-button" type="button"><span>JUGAR URBAN STREETS</span><b aria-hidden="true">↗</b></button>
+          <div class="stage-preview"><span><i>01</i><b>CAP RUN</b><small>0—750 M · EN CARRERA</small></span><span><i>02</i><b>CAP RUSH</b><small>750—1.500 M · EN CARRERA</small></span></div>
+          <label class="quality-control" for="quality-select"><span>CALIDAD GRÁFICA</span><select id="quality-select"><option value="auto">AUTOMÁTICA</option><option value="low">BAJA · 640 × 360</option><option value="medium">MEDIA · 960 × 540</option><option value="high">ALTA · 1280 × 720</option></select></label>
+          <p class="input-hint">ESPACIO SALTA <i>·</i> ↓ DESLIZA <i>·</i> SHIFT DASH <i>·</i> 1–4 PODERES <i>·</i> ESC PAUSA</p>
+          <p class="local-record"><span>RÉCORD LOCAL</span><b id="best-run">000 M · 000000</b></p>
+        </div>
+        <div class="launch-aside"><div class="hero-seal"><span>CD</span><i>01</i></div><p class="art-note"><b>DASH · DISEÑO PROVISIONAL</b><br />Rig vectorial original. Arte definitivo pendiente.</p><div class="vertical-label">URBAN STREETS <span>·</span> CAPVERSE</div></div>
+        <div class="launch-footer"><span>FASE 1 · URBAN STREETS</span><span>6 MUNDOS · 12 ETAPAS · 4 MODOS</span><span>JUEGO LOCAL · OFFLINE</span></div>
+      </section>
+
+      <section id="game-hud" class="game-hud" aria-label="Estado de partida" hidden>
+        <div class="hud-stage"><span id="stage-value">URBAN STREETS · 01</span><strong id="mode-value">CAP RUN</strong></div>
+        <div class="hud-reading"><span>DISTANCIA</span><strong id="distance-value">000 <small>M</small></strong><i class="progress-meter"><b id="progress-meter-fill"></b></i></div>
+        <div class="hud-score"><span>PUNTAJE</span><strong id="score-value">000000</strong><small><b id="coins-value">◉ 00</b> · RACHA <i id="combo-value">×00</i></small></div>
+        <div class="hud-vitals"><span>RESISTENCIA <b id="resistance-value">100%</b></span><i class="gauge"><b id="resistance-fill"></b></i><span>SUCIEDAD <b id="dirt-value">00%</b></span><i class="gauge dirt-gauge"><b id="dirt-fill"></b></i></div>
+        <div class="hud-power"><span>PODER ACTIVO</span><strong id="power-value">—</strong><small id="inventory-value">ESC 0 · IMÁN 0 · LIM 0 · REP 0</small></div>
+        <div class="hud-speed"><span>RITMO</span><strong id="speed-value">14</strong><i class="speed-meter"><b id="speed-meter-fill"></b></i></div>
+      </section>
+
+      <section id="pause-screen" class="pause-screen" aria-labelledby="pause-title" hidden>
+        <p class="eyebrow"><span></span> PAUSA</p><h2 id="pause-title">TOMA<br /><em>AIRE.</em></h2>
+        <p>Tu ruta y tus CAP Coins están a salvo.</p>
+        <button id="resume-button" class="start-button" type="button"><span>VOLVER A LA CARRERA</span><b aria-hidden="true">▶</b></button>
+        <button id="pause-retry-button" class="text-button" type="button">REINICIAR URBAN STREETS</button>
+      </section>
+
+      <section id="end-screen" class="end-screen" aria-labelledby="end-title" hidden>
+        <p id="end-kicker" class="eyebrow"><span></span> FIN DE RUTA</p><h2 id="end-title">LA CALLE<br /><em>ES TUYA.</em></h2>
+        <div class="end-stats"><div><span>DISTANCIA</span><b id="final-distance">0 M</b></div><div><span>PUNTAJE</span><b id="final-score">000000</b></div><div><span>CAP COINS</span><b id="final-pickups">00</b></div></div>
+        <button id="retry-button" class="start-button" type="button"><span>VOLVER A CORRER</span><b aria-hidden="true">↻</b></button>
+      </section>
+
+      <div id="touch-controls" class="touch-controls" aria-label="Controles táctiles" hidden>
+        <div class="lane-controls" aria-label="Cambiar carril"><button type="button" data-action="left" aria-label="Carril izquierdo">←</button><button type="button" data-action="right" aria-label="Carril derecho">→</button></div>
+        <div class="action-controls"><button type="button" data-action="slide" aria-label="Deslizarse"><span>↓</span><small>SLIDE</small></button><button type="button" data-action="jump" aria-label="Saltar"><span>↑</span><small>JUMP</small></button><button type="button" data-action="dash" aria-label="Usar dash"><span>⚡</span><small>DASH</small></button></div>
+        <div class="power-controls"><button type="button" data-action="shield" aria-label="Activar escudo">ESC</button><button type="button" data-action="magnet" aria-label="Activar imán">IMÁN</button><button type="button" data-action="clean" aria-label="Limpiar suciedad">LIM</button><button type="button" data-action="repair" aria-label="Reparar resistencia">REP</button></div>
+      </div>
+      <aside id="diagnostics-panel" class="diagnostics-panel" aria-label="Diagnóstico de rendimiento" hidden>
+        <strong>CAP DASH · DIAGNÓSTICO F3</strong><div id="diagnostics-values"></div>
+      </aside>
+      <p id="game-announcer" class="visually-hidden" aria-live="assertive" aria-atomic="true"></p>
+      <footer class="game-footer"><span id="footer-state">SISTEMA LISTO <i></i> URBAN STREETS</span><span>CAP DASH <b>·</b> JUEGO LOCAL</span></footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
