@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -22,15 +22,99 @@ import { Field } from "@/components/ui/Field";
 import { PressableScale } from "@/components/ui/PressableScale";
 import { DesignPreview } from "@/components/designs/DesignPreview";
 import { useAuthStore } from "@/features/auth/auth-store";
-import { supabaseEnabled } from "@/lib/supabase";
+import { caps as localCaps } from "@/features/catalogue/caps";
+import { finishes } from "@/features/designs/palettes";
+import {
+  canApplyDesignSync,
+  designSyncErrorMessage,
+  fetchRemoteDesigns,
+  planDesignBackup,
+  planDesignRestore,
+  saveVersionedDesign,
+  stableDesignDocument,
+  toWebDesign,
+} from "@/features/designs/design-sync";
+import {
+  backupPreferences,
+  canApplyPreferences,
+  fetchRemotePreferences,
+  mergePreferenceSnapshots,
+  normalizePreferenceSnapshot,
+  preferencesErrorMessage,
+} from "@/features/preferences/preferences-sync";
+import {
+  fetchProfileDisplayName,
+  normalizeProfileDisplayName,
+  profileErrorMessage,
+  saveProfileDisplayName,
+} from "@/features/profile/profile-service";
+import { supabase, supabaseEnabled } from "@/lib/supabase";
 import { useCommerceStore, cartCount } from "@/store/commerce-store";
-import { useDesignStore } from "@/store/design-store";
+import { MAX_SAVED_DESIGNS, useDesignStore } from "@/store/design-store";
 import { useAppStore } from "@/store/app-store";
 import { useCatalogue } from "@/features/catalogue/CatalogueProvider";
 import { haptics } from "@/lib/haptics";
 import heroImage from "../../../assets/images/hero.jpg";
 
 type Mode = "login" | "register" | "recover";
+type ProfileStatus = "idle" | "loading" | "ready" | "error";
+type ProfileState = {
+  owner: string | null;
+  status: ProfileStatus;
+  displayName: string;
+  error: string | null;
+  notice: string | null;
+};
+
+const emptyProfile: ProfileState = {
+  owner: null,
+  status: "idle",
+  displayName: "",
+  error: null,
+  notice: null,
+};
+
+type PreferenceSyncAction = "backup" | "restore";
+type PreferenceSyncState = {
+  owner: string | null;
+  action: PreferenceSyncAction | null;
+  status: "idle" | "syncing" | "success" | "error";
+  message: string | null;
+};
+
+type DesignSyncAction = "backup" | "restore";
+type DesignSyncState = {
+  owner: string | null;
+  action: DesignSyncAction | null;
+  status: "idle" | "syncing" | "success" | "error";
+  message: string | null;
+};
+
+const emptyPreferenceSync: PreferenceSyncState = {
+  owner: null,
+  action: null,
+  status: "idle",
+  message: null,
+};
+const emptyDesignSync: DesignSyncState = {
+  owner: null,
+  action: null,
+  status: "idle",
+  message: null,
+};
+const preferenceProductIds = new Set(localCaps.map((cap) => cap.id));
+const preferenceSkus = new Set(localCaps.flatMap((cap) => cap.variantes.map((variant) => variant.id)));
+const pilotCap = localCaps.find((cap) => cap.id === "urban-001");
+const designSyncContext = pilotCap
+  ? {
+      productId: pilotCap.id,
+      modelVersion: "urban-pilot-v1",
+      capSlug: pilotCap.slug,
+      capName: pilotCap.nombre,
+      defaultEmbroideryColor: colors.accent,
+      finishes,
+    }
+  : null;
 
 const modeCopy: Record<Mode, { title: string; description: string; action: string }> = {
   login: {
@@ -115,6 +199,16 @@ export default function AccountScreen() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [passwordFormOpen, setPasswordFormOpen] = useState(false);
+  const [profile, setProfile] = useState<ProfileState>(emptyProfile);
+  const [profileRetry, setProfileRetry] = useState(0);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const profileSaveLock = useRef(false);
+  const [preferenceSync, setPreferenceSync] = useState<PreferenceSyncState>(emptyPreferenceSync);
+  const [preferenceSyncBusy, setPreferenceSyncBusy] = useState(false);
+  const preferenceSyncLock = useRef(false);
+  const [designSync, setDesignSync] = useState<DesignSyncState>(emptyDesignSync);
+  const [designSyncBusy, setDesignSyncBusy] = useState(false);
+  const designSyncLock = useRef(false);
 
   const latestDesign = designs[0];
   const latestCap = useMemo(
@@ -123,6 +217,60 @@ export default function AccountScreen() {
   );
   const recentFavorites = products.filter((cap) => favorites.includes(cap.id)).slice(0, 3);
   const copy = modeCopy[mode];
+  const memberInitials = initialsFor(
+    user && profile.owner === user.id && profile.status === "ready"
+      ? profile.displayName || user.email
+      : user?.email,
+  );
+  const currentPreferenceSync =
+    user && preferenceSync.owner === user.id ? preferenceSync : null;
+  const currentDesignSync = user && designSync.owner === user.id ? designSync : null;
+
+  useEffect(() => {
+    const owner = user?.id;
+    if (!owner) {
+      setProfile(emptyProfile);
+      return;
+    }
+
+    let active = true;
+    setProfile({ owner, status: "loading", displayName: "", error: null, notice: null });
+    if (!supabase) {
+      setProfile({
+        owner,
+        status: "error",
+        displayName: "",
+        error: "El perfil remoto no está disponible en esta compilación.",
+        notice: null,
+      });
+      return () => {
+        active = false;
+      };
+    }
+
+    void fetchProfileDisplayName(supabase, owner).then(
+      (displayName) => {
+        if (active) {
+          setProfile({ owner, status: "ready", displayName, error: null, notice: null });
+        }
+      },
+      (cause: unknown) => {
+        if (active) {
+          setProfile({
+            owner,
+            status: "error",
+            displayName: "",
+            error: profileErrorMessage(cause, "load"),
+            notice: null,
+          });
+        }
+      },
+    );
+
+    return () => {
+      active = false;
+    };
+  }, [user?.id, profileRetry]);
 
   const changeMode = (next: Mode) => {
     if (next === mode || busy) return;
@@ -161,6 +309,327 @@ export default function AccountScreen() {
     setNewPassword("");
     setConfirmNewPassword("");
     setPasswordFormOpen(false);
+  };
+
+  const submitProfile = async () => {
+    const owner = user?.id;
+    const currentProfile = owner && profile.owner === owner ? profile : null;
+    if (
+      !owner ||
+      !supabase ||
+      !currentProfile ||
+      currentProfile.status !== "ready" ||
+      profileSaveLock.current
+    ) {
+      return;
+    }
+
+    const displayName = normalizeProfileDisplayName(currentProfile.displayName);
+    if (!displayName) {
+      setProfile((current) =>
+        current.owner === owner
+          ? { ...current, error: "Escribe un nombre de perfil de hasta 80 caracteres.", notice: null }
+          : current,
+      );
+      return;
+    }
+
+    profileSaveLock.current = true;
+    setProfileSaving(true);
+    setProfile((current) =>
+      current.owner === owner ? { ...current, error: null, notice: null } : current,
+    );
+    try {
+      const savedName = await saveProfileDisplayName(supabase, owner, displayName);
+      if (useAuthStore.getState().user?.id !== owner) return;
+      setProfile((current) =>
+        current.owner === owner
+          ? { ...current, status: "ready", displayName: savedName, error: null, notice: "Perfil actualizado." }
+          : current,
+      );
+    } catch (cause) {
+      if (useAuthStore.getState().user?.id === owner) {
+        setProfile((current) =>
+          current.owner === owner
+            ? { ...current, error: profileErrorMessage(cause, "save"), notice: null }
+            : current,
+        );
+      }
+    } finally {
+      profileSaveLock.current = false;
+      setProfileSaving(false);
+    }
+  };
+
+  const submitPreferenceSync = async (action: PreferenceSyncAction) => {
+    const owner = user?.id;
+    const currentAuth = useAuthStore.getState();
+    if (
+      !owner ||
+      !supabase ||
+      !canApplyPreferences(owner, currentAuth.ready, currentAuth.user?.id ?? null) ||
+      preferenceSyncLock.current
+    ) {
+      return;
+    }
+
+    const ownerIsCurrent = () => {
+      const auth = useAuthStore.getState();
+      return canApplyPreferences(owner, auth.ready, auth.user?.id ?? null);
+    };
+
+    preferenceSyncLock.current = true;
+    setPreferenceSyncBusy(true);
+    setPreferenceSync({
+      owner,
+      action,
+      status: "syncing",
+      message: "Sincronizando favoritos y carrito…",
+    });
+
+    try {
+      if (action === "backup") {
+        const state = useCommerceStore.getState();
+        const snapshot = normalizePreferenceSnapshot(
+          state.favorites,
+          state.cart,
+          preferenceProductIds,
+          preferenceSkus,
+        );
+        await backupPreferences(supabase, snapshot);
+        if (!ownerIsCurrent()) {
+          setPreferenceSync((current) =>
+            current.owner === owner ? emptyPreferenceSync : current,
+          );
+          return;
+        }
+        setPreferenceSync({
+          owner,
+          action,
+          status: "success",
+          message: "Respaldo combinado. Favoritos se unen y se conserva la mayor cantidad por variante; las eliminaciones siguen locales.",
+        });
+        return;
+      }
+
+      const remote = await fetchRemotePreferences(
+        supabase,
+        owner,
+        preferenceProductIds,
+        preferenceSkus,
+      );
+      if (!ownerIsCurrent()) {
+        setPreferenceSync((current) =>
+          current.owner === owner ? emptyPreferenceSync : current,
+        );
+        return;
+      }
+
+      const local = useCommerceStore.getState();
+      const localSnapshot = normalizePreferenceSnapshot(
+        local.favorites,
+        local.cart,
+        preferenceProductIds,
+        preferenceSkus,
+      );
+      const merged = mergePreferenceSnapshots(localSnapshot, remote);
+      useCommerceStore.setState({ favorites: merged.favorites, cart: merged.cart });
+      setPreferenceSync({
+        owner,
+        action,
+        status: "success",
+        message: "Recuperación combinada. Se conserva la mayor cantidad por variante; las eliminaciones siguen locales.",
+      });
+    } catch (cause) {
+      if (ownerIsCurrent()) {
+        setPreferenceSync({
+          owner,
+          action,
+          status: "error",
+          message: preferencesErrorMessage(cause, action),
+        });
+      } else {
+        setPreferenceSync((current) =>
+          current.owner === owner ? emptyPreferenceSync : current,
+        );
+      }
+    } finally {
+      preferenceSyncLock.current = false;
+      setPreferenceSyncBusy(false);
+    }
+  };
+
+  const submitDesignSync = async (action: DesignSyncAction) => {
+    const owner = user?.id;
+    const context = designSyncContext;
+    const auth = useAuthStore.getState();
+    if (
+      !owner ||
+      !supabase ||
+      !context ||
+      !canApplyDesignSync(owner, auth.ready, auth.user?.id ?? null) ||
+      designSyncLock.current
+    ) {
+      return;
+    }
+
+    const ownerIsCurrent = () => {
+      const currentAuth = useAuthStore.getState();
+      return canApplyDesignSync(owner, currentAuth.ready, currentAuth.user?.id ?? null);
+    };
+
+    designSyncLock.current = true;
+    setDesignSyncBusy(true);
+    setDesignSync({
+      owner,
+      action,
+      status: "syncing",
+      message: action === "backup" ? "Revisando diseños compatibles…" : "Consultando tus diseños…",
+    });
+
+    let uploaded = 0;
+    try {
+      const remoteRows = await fetchRemoteDesigns(supabase, owner);
+      if (!ownerIsCurrent()) {
+        setDesignSync((current) => (current.owner === owner ? emptyDesignSync : current));
+        return;
+      }
+
+      const localDesigns = useDesignStore.getState().designs;
+      if (action === "backup") {
+        const plan = planDesignBackup(localDesigns, remoteRows, context);
+        if (plan.conflicts.length > 0) {
+          setDesignSync({
+            owner,
+            action,
+            status: "error",
+            message: `${plan.conflicts.length} conflicto(s): ${plan.conflicts[0]!.reason} No se sobrescribió ningún diseño en conflicto.`,
+          });
+          return;
+        }
+
+        const designStore = useDesignStore.getState();
+        for (const adopted of plan.adopted) {
+          designStore.updateSyncMetadata(adopted.localId, adopted.metadata);
+        }
+
+        for (const upload of plan.uploads) {
+          if (!ownerIsCurrent()) {
+            setDesignSync((current) => (current.owner === owner ? emptyDesignSync : current));
+            return;
+          }
+          const currentDesign = useDesignStore
+            .getState()
+            .designs.find((design) => design.id === upload.localId);
+          if (!currentDesign) continue;
+
+          const latestDocument = toWebDesign(currentDesign, upload.remoteId, context);
+          if (
+            !latestDocument.compatible ||
+            stableDesignDocument(latestDocument.value) !== stableDesignDocument(upload.document) ||
+            (currentDesign.remoteRevision ?? 0) !== upload.expectedRevision
+          ) {
+            setDesignSync({
+              owner,
+              action,
+              status: "error",
+              message: `Un diseño cambió durante el respaldo. No se sobrescribieron esos cambios; revisa y vuelve a intentar.${
+                uploaded > 0 ? ` ${uploaded} diseño(s) anterior(es) ya se sincronizaron.` : ""
+              }`,
+            });
+            return;
+          }
+
+          const store = useDesignStore.getState();
+          const linked = store.updateSyncMetadata(upload.localId, {
+            remoteId: upload.remoteId,
+            remoteRevision: upload.expectedRevision,
+            remoteUpdatedAt: currentDesign.remoteUpdatedAt,
+            designName: upload.document.name,
+          });
+          if (!linked) continue;
+          const revision = await saveVersionedDesign(supabase, upload.document, upload.expectedRevision);
+          if (!ownerIsCurrent()) {
+            setDesignSync((current) => (current.owner === owner ? emptyDesignSync : current));
+            return;
+          }
+          useDesignStore.getState().updateSyncMetadata(upload.localId, {
+            remoteId: upload.remoteId,
+            remoteRevision: revision,
+            remoteUpdatedAt: upload.document.updated,
+            designName: upload.document.name,
+          });
+          uploaded += 1;
+        }
+
+        if (!ownerIsCurrent()) {
+          setDesignSync((current) => (current.owner === owner ? emptyDesignSync : current));
+          return;
+        }
+        const adoptedCount = plan.adopted.length;
+        const unsupported = plan.incompatible.length;
+        setDesignSync({
+          owner,
+          action,
+          status: "success",
+          message: `${uploaded} diseño(s) respaldado(s), ${adoptedCount} ya estaban sincronizados. ${unsupported} incompatible(s) permanecen solo en este dispositivo; no se eliminó ningún diseño remoto.`,
+        });
+        return;
+      }
+
+      const plan = planDesignRestore(localDesigns, remoteRows, context);
+      if (plan.conflicts.length > 0) {
+        setDesignSync({
+          owner,
+          action,
+          status: "error",
+          message: `${plan.conflicts.length} conflicto(s) de versión o identidad. No se aplicaron cambios locales; resuélvelos antes de reintentar.`,
+        });
+        return;
+      }
+
+      const knownIds = new Set(
+        localDesigns.flatMap((design) => [design.remoteId, design.id].filter((id): id is string => Boolean(id))),
+      );
+      const restoredCount = plan.designs.filter(
+        (design) => design.remoteId && !knownIds.has(design.remoteId),
+      ).length;
+      if (!useDesignStore.getState().applyRemoteDesigns(plan.designs)) {
+        setDesignSync({
+          owner,
+          action,
+          status: "error",
+          message: `La recuperación excedería el límite de ${MAX_SAVED_DESIGNS} diseños. No se aplicaron cambios.`,
+        });
+        return;
+      }
+      if (!ownerIsCurrent()) {
+        setDesignSync((current) => (current.owner === owner ? emptyDesignSync : current));
+        return;
+      }
+      setDesignSync({
+        owner,
+        action,
+        status: "success",
+        message: `${restoredCount} diseño(s) recuperado(s), ${plan.unchanged} sin cambios y ${plan.localNewer} más recientes localmente. ${plan.incompatible} incompatibles se conservaron en Web; las eliminaciones locales no se propagan.`,
+      });
+    } catch (cause) {
+      if (ownerIsCurrent()) {
+        setDesignSync({
+          owner,
+          action,
+          status: "error",
+          message: `${designSyncErrorMessage(cause, action)}${
+            uploaded > 0 ? ` ${uploaded} diseño(s) se sincronizaron antes del error; vuelve a consultar antes de reintentar.` : ""
+          }`,
+        });
+      } else {
+        setDesignSync((current) => (current.owner === owner ? emptyDesignSync : current));
+      }
+    } finally {
+      designSyncLock.current = false;
+      setDesignSyncBusy(false);
+    }
   };
 
   const passwordUpdateForm = (
@@ -262,14 +731,14 @@ export default function AccountScreen() {
                   <Badge label="SESIÓN ACTIVA" tone="outline" />
                   <AppText style={styles.heroTitle}>
                     HOLA,{"\n"}
-                    <AppText style={styles.heroAccent}>{initialsFor(user.email)}.</AppText>
+                    <AppText style={styles.heroAccent}>{memberInitials}.</AppText>
                   </AppText>
                   <AppText variant="small" style={styles.heroEmail}>
                     {user.email}
                   </AppText>
                 </View>
                 <View style={styles.avatar}>
-                  <AppText style={styles.avatarText}>{initialsFor(user.email)}</AppText>
+                  <AppText style={styles.avatarText}>{memberInitials}</AppText>
                 </View>
               </View>
 
@@ -334,6 +803,75 @@ export default function AccountScreen() {
               <View style={styles.section}>
                 <View style={styles.sectionHead}>
                   <AppText variant="detail" style={styles.sectionKicker}>
+                    MI PERFIL
+                  </AppText>
+                </View>
+                {profile.owner !== user.id || profile.status === "loading" ? (
+                  <View style={styles.profileLoading}>
+                    <ActivityIndicator size="small" color={colors.accent} />
+                    <AppText variant="small">Consultando tu perfil…</AppText>
+                  </View>
+                ) : profile.status === "error" ? (
+                  <>
+                    <AppText
+                      variant="small"
+                      style={styles.profileError}
+                      accessibilityLiveRegion="polite"
+                    >
+                      {profile.error}
+                    </AppText>
+                    <Button
+                      title="Reintentar"
+                      variant="ghost"
+                      icon="refresh"
+                      onPress={() => setProfileRetry((attempt) => attempt + 1)}
+                      fullWidth
+                    />
+                  </>
+                ) : (
+                  <>
+                    <Field
+                      label="Nombre de perfil"
+                      value={profile.displayName}
+                      onChangeText={(displayName) =>
+                        setProfile((current) =>
+                          current.owner === user.id && current.status === "ready"
+                            ? { ...current, displayName, error: null, notice: null }
+                            : current,
+                        )
+                      }
+                      placeholder="Tu nombre"
+                      hint="Se guarda en tu cuenta; tus datos locales no cambian."
+                      maxLength={80}
+                      autoCapitalize="words"
+                      returnKeyType="done"
+                      editable={!profileSaving}
+                      onSubmitEditing={() => void submitProfile()}
+                    />
+                    {profile.error || profile.notice ? (
+                      <AppText
+                        variant="small"
+                        style={profile.error ? styles.profileError : styles.profileNotice}
+                        accessibilityLiveRegion="polite"
+                      >
+                        {profile.error ?? profile.notice}
+                      </AppText>
+                    ) : null}
+                    <Button
+                      title="Guardar nombre"
+                      icon="checkmark"
+                      onPress={() => void submitProfile()}
+                      loading={profileSaving}
+                      disabled={!profile.displayName.trim()}
+                      fullWidth
+                    />
+                  </>
+                )}
+              </View>
+
+              <View style={styles.section}>
+                <View style={styles.sectionHead}>
+                  <AppText variant="detail" style={styles.sectionKicker}>
                     TU ACTIVIDAD
                   </AppText>
                   <PressableScale
@@ -384,6 +922,50 @@ export default function AccountScreen() {
                     <Ionicons name="arrow-forward" size={16} color={colors.accent} />
                   </PressableScale>
                 )}
+
+                <View style={styles.designSyncCard}>
+                  <AppText variant="bodyStrong">Respaldo de diseños</AppText>
+                  <AppText variant="small">
+                    Sincronización explícita y versionada. Solo se respaldan diseños compatibles con Urban Cap Classic; los demás y sus datos locales permanecen intactos.
+                  </AppText>
+                  <View style={styles.preferenceSyncActions}>
+                    <Button
+                      title="Respaldar"
+                      variant="secondary"
+                      size="sm"
+                      icon="cloud-upload-outline"
+                      onPress={() => void submitDesignSync("backup")}
+                      loading={designSyncBusy && currentDesignSync?.action === "backup"}
+                      disabled={!ready || !supabase || designSyncBusy}
+                      style={styles.preferenceSyncButton}
+                    />
+                    <Button
+                      title="Recuperar"
+                      variant="secondary"
+                      size="sm"
+                      icon="cloud-download-outline"
+                      onPress={() => void submitDesignSync("restore")}
+                      loading={designSyncBusy && currentDesignSync?.action === "restore"}
+                      disabled={!ready || !supabase || designSyncBusy}
+                      style={styles.preferenceSyncButton}
+                    />
+                  </View>
+                  {currentDesignSync?.message ? (
+                    <AppText
+                      variant="small"
+                      style={
+                        currentDesignSync.status === "error"
+                          ? styles.profileError
+                          : currentDesignSync.status === "success"
+                            ? styles.profileNotice
+                            : undefined
+                      }
+                      accessibilityLiveRegion="polite"
+                    >
+                      {currentDesignSync.message}
+                    </AppText>
+                  ) : null}
+                </View>
 
                 {recentFavorites.length ? (
                   <View style={styles.favList}>
@@ -441,10 +1023,53 @@ export default function AccountScreen() {
                   <View style={styles.flex}>
                     <AppText variant="bodyStrong">Sincronización</AppText>
                     <AppText variant="small">
-                      La sincronización entre dispositivos queda para una fase posterior.
+                      Respaldar o recuperar combina favoritos y carrito. Las eliminaciones siguen locales.
                     </AppText>
                   </View>
                 </View>
+                <View style={styles.preferenceSyncActions}>
+                  <Button
+                    title="Respaldar"
+                    variant="secondary"
+                    size="sm"
+                    icon="cloud-upload-outline"
+                    onPress={() => void submitPreferenceSync("backup")}
+                    loading={
+                      preferenceSyncBusy &&
+                      currentPreferenceSync?.action === "backup"
+                    }
+                    disabled={!ready || !supabase || preferenceSyncBusy}
+                    style={styles.preferenceSyncButton}
+                  />
+                  <Button
+                    title="Recuperar"
+                    variant="secondary"
+                    size="sm"
+                    icon="cloud-download-outline"
+                    onPress={() => void submitPreferenceSync("restore")}
+                    loading={
+                      preferenceSyncBusy &&
+                      currentPreferenceSync?.action === "restore"
+                    }
+                    disabled={!ready || !supabase || preferenceSyncBusy}
+                    style={styles.preferenceSyncButton}
+                  />
+                </View>
+                {currentPreferenceSync?.message ? (
+                  <AppText
+                    variant="small"
+                    style={
+                      currentPreferenceSync.status === "error"
+                        ? styles.profileError
+                        : currentPreferenceSync.status === "success"
+                          ? styles.profileNotice
+                          : undefined
+                    }
+                    accessibilityLiveRegion="polite"
+                  >
+                    {currentPreferenceSync.message}
+                  </AppText>
+                ) : null}
               </View>
 
               <Button
@@ -765,6 +1390,33 @@ const styles = StyleSheet.create({
     fontSize: 8,
     letterSpacing: 1.8,
     color: colors.muted,
+  },
+  profileLoading: {
+    minHeight: 50,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  profileError: {
+    color: colors.danger,
+  },
+  profileNotice: {
+    color: colors.accent,
+  },
+  preferenceSyncActions: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  preferenceSyncButton: {
+    flex: 1,
+  },
+  designSyncCard: {
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+    backgroundColor: "rgba(255,255,255,0.025)",
   },
   designCard: {
     borderRadius: radii.md,

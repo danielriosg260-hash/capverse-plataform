@@ -2,8 +2,9 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { SavedDesign } from "@/types/design";
 import { accountScopedStorage } from "@/store/account-storage";
+import { isWebDesignId, mergeRestoredDesigns } from "@/features/designs/design-sync";
 
-const MAX_DESIGNS = 40;
+export const MAX_SAVED_DESIGNS = 40;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
@@ -37,10 +38,28 @@ function sanitizeDesign(value: unknown): SavedDesign | null {
     patch: Boolean(value.patch),
     createdAt: value.createdAt as string,
     updatedAt: value.updatedAt as string,
+    ...(typeof value.designName === "string" && value.designName.trim() && value.designName.length <= 60
+      ? { designName: value.designName }
+      : {}),
+    ...(isWebDesignId(value.remoteId) ? { remoteId: value.remoteId } : {}),
+    ...(typeof value.remoteRevision === "number" &&
+    Number.isSafeInteger(value.remoteRevision) &&
+    value.remoteRevision >= 0
+      ? { remoteRevision: value.remoteRevision }
+      : {}),
+    ...(typeof value.remoteUpdatedAt === "string" &&
+    value.remoteUpdatedAt.length < 40 &&
+    Number.isFinite(Date.parse(value.remoteUpdatedAt))
+      ? { remoteUpdatedAt: value.remoteUpdatedAt }
+      : {}),
   };
 }
 
 type DesignDraft = Omit<SavedDesign, "id" | "createdAt" | "updatedAt">;
+type SyncMetadata = Pick<
+  SavedDesign,
+  "designName" | "remoteId" | "remoteRevision" | "remoteUpdatedAt"
+>;
 
 interface DesignState {
   designs: SavedDesign[];
@@ -48,6 +67,8 @@ interface DesignState {
   saveDesign: (draft: DesignDraft, id?: string) => string;
   duplicateDesign: (id: string) => string | null;
   deleteDesign: (id: string) => void;
+  updateSyncMetadata: (id: string, metadata: SyncMetadata) => boolean;
+  applyRemoteDesigns: (designs: SavedDesign[]) => boolean;
   getDesign: (id: string) => SavedDesign | undefined;
 }
 
@@ -62,6 +83,14 @@ export const useDesignStore = create<DesignState>()(
         const designId = existing?.id ?? newId();
         const next: SavedDesign = {
           ...draft,
+          ...(existing
+            ? {
+                designName: existing.designName,
+                remoteId: existing.remoteId,
+                remoteRevision: existing.remoteRevision,
+                remoteUpdatedAt: existing.remoteUpdatedAt,
+              }
+            : {}),
           id: designId,
           createdAt: existing?.createdAt ?? now,
           updatedAt: now,
@@ -69,7 +98,7 @@ export const useDesignStore = create<DesignState>()(
         set((state) => ({
           designs: [next, ...state.designs.filter((item) => item.id !== designId)].slice(
             0,
-            MAX_DESIGNS,
+            MAX_SAVED_DESIGNS,
           ),
         }));
         return designId;
@@ -82,14 +111,37 @@ export const useDesignStore = create<DesignState>()(
           ...source,
           id: newId(),
           capName: `${source.capName} · copia`,
+          designName: source.designName ? `${source.designName.slice(0, 52)} (copia)` : undefined,
+          remoteId: undefined,
+          remoteRevision: undefined,
+          remoteUpdatedAt: undefined,
           createdAt: now,
           updatedAt: now,
         };
-        set((state) => ({ designs: [copy, ...state.designs].slice(0, MAX_DESIGNS) }));
+        set((state) => ({ designs: [copy, ...state.designs].slice(0, MAX_SAVED_DESIGNS) }));
         return copy.id;
       },
       deleteDesign: (id) =>
         set((state) => ({ designs: state.designs.filter((design) => design.id !== id) })),
+      updateSyncMetadata: (id, metadata) => {
+        if (!get().designs.some((design) => design.id === id)) return false;
+        set((state) => ({
+          designs: state.designs.map((design) =>
+            design.id === id ? { ...design, ...metadata } : design,
+          ),
+        }));
+        return true;
+      },
+      applyRemoteDesigns: (incoming) => {
+        const merged = mergeRestoredDesigns(
+          get().designs,
+          incoming,
+          MAX_SAVED_DESIGNS,
+        );
+        if (!merged) return false;
+        set({ designs: merged });
+        return true;
+      },
       getDesign: (id) => get().designs.find((design) => design.id === id),
     }),
     {
@@ -103,7 +155,7 @@ export const useDesignStore = create<DesignState>()(
           ? source.designs
               .map(sanitizeDesign)
               .filter((design): design is SavedDesign => Boolean(design))
-              .slice(0, MAX_DESIGNS)
+              .slice(0, MAX_SAVED_DESIGNS)
           : [];
         return { ...current, designs };
       },

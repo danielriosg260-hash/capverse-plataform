@@ -1,0 +1,13 @@
+def stagingIndex = [value: 0]
+
+gradle.beforeProject { project ->
+  project.afterEvaluate {
+    def android = project.extensions.findByName("android")
+    def cmake = android?.externalNativeBuild?.cmake
+
+    if (cmake?.path != null) {
+      def index = Integer.toString(stagingIndex.value++, 36)
+      cmake.buildStagingDirectory = new File("C:\\q${index}")
+    }
+  }
+}

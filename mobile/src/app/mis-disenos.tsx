@@ -35,7 +35,7 @@ function DesignCard({
     haptics.warning();
     Alert.alert(
       "Eliminar diseño",
-      `“${design.capName}” se quitará de este dispositivo. Esta acción no se puede deshacer.`,
+      `“${design.designName ?? design.capName}” se quitará de este dispositivo. Una copia respaldada puede seguir en tu cuenta; esta acción no la elimina de Web.`,
       [
         { text: "Cancelar", style: "cancel" },
         {
@@ -55,7 +55,7 @@ function DesignCard({
     haptics.tap();
     try {
       await Share.share({
-        message: `Mi diseño CAPVERSE: ${design.capName} · ${design.finishName}${
+        message: `Mi diseño CAPVERSE: ${design.designName ?? design.capName} · ${design.finishName}${
           design.embroidery ? ` · “${design.embroidery}”` : ""
         }${design.patch ? " · parche CV" : ""}. Creado en el Custom Lab.`,
         title: "Mi diseño CAPVERSE",
@@ -87,7 +87,7 @@ function DesignCard({
         <View style={styles.cardHead}>
           <View style={styles.flex}>
             <AppText variant="h3" numberOfLines={1}>
-              {design.capName}
+              {design.designName ?? design.capName}
             </AppText>
             <AppText variant="detail" numberOfLines={1}>
               {design.finishName}
@@ -106,7 +106,7 @@ function DesignCard({
               haptics.tap();
               router.push(`/personalizar/${design.capSlug}?designId=${design.id}`);
             }}
-            accessibilityLabel={`Editar ${design.capName}`}
+            accessibilityLabel={`Editar ${design.designName ?? design.capName}`}
             style={[styles.action, styles.actionPrimary]}
           >
             <Ionicons name="create-outline" size={15} color={colors.ink} />
@@ -121,7 +121,7 @@ function DesignCard({
               haptics.success();
               showToast("Diseño duplicado");
             }}
-            accessibilityLabel={`Duplicar ${design.capName}`}
+            accessibilityLabel={`Duplicar ${design.designName ?? design.capName}`}
             style={styles.action}
           >
             <Ionicons name="copy-outline" size={15} color={colors.silver} />
@@ -131,14 +131,14 @@ function DesignCard({
           </PressableScale>
           <PressableScale
             onPress={() => void share()}
-            accessibilityLabel={`Compartir ${design.capName}`}
+            accessibilityLabel={`Compartir ${design.designName ?? design.capName}`}
             style={styles.iconAction}
           >
             <Ionicons name="share-social-outline" size={16} color={colors.silver} />
           </PressableScale>
           <PressableScale
             onPress={confirmDelete}
-            accessibilityLabel={`Eliminar ${design.capName}`}
+            accessibilityLabel={`Eliminar ${design.designName ?? design.capName}`}
             style={styles.iconAction}
           >
             <Ionicons name="trash-outline" size={16} color={colors.muted} />

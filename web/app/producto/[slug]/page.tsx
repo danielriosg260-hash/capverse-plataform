@@ -42,11 +42,11 @@ async function ProductContent({ params }: { params: Props["params"] }) {
           <h1>{product.nombre}</h1>
         </header></CollectionHeading>
         <ProductExperience product={product} />
+        <div className="polish-product-actions">
+          <ProductActions product={product} />
+          <FavoriteButton id={product.id} name={product.nombre} labeled />
+        </div>
         <section className="product-description glass" aria-labelledby="product-design">
-          <div className="polish-product-actions">
-            <ProductActions product={product} />
-            <FavoriteButton id={product.id} name={product.nombre} labeled />
-          </div>
           <h2 id="product-design">Diseño</h2>
           <p className="product-quote">«{product.fraseEditorial}»</p>
           <p>{product.descripcion}</p>

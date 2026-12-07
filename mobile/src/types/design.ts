@@ -17,4 +17,8 @@ export interface SavedDesign {
   patch: boolean;
   createdAt: string;
   updatedAt: string;
+  designName?: string;
+  remoteId?: string;
+  remoteRevision?: number;
+  remoteUpdatedAt?: string;
 }
