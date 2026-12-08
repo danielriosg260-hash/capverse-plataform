@@ -1,3 +1,4 @@
+import { getNextRunBeat } from "../levels/urban-run-route.ts";
 import {
   CAMPAIGN_DISTANCE,
   URBAN_STAGE_END,
@@ -18,7 +19,9 @@ export type ObstacleKind =
   | "low-gate"
   | "road-barrier"
   | "parked-van"
-  | "laundry-line";
+  | "laundry-line"
+  | "roof-gap"
+  | "suspended-sign";
 export type RunnerAction = "run" | "jump" | "slide" | "dash" | "stunned" | "fall" | "victory";
 export type RunStatus = "ready" | "running" | "paused" | "over" | "victory";
 export type PowerKind = "shield" | "magnet" | "clean" | "repair";
@@ -39,6 +42,8 @@ export interface Pickup {
   power?: PowerKind;
   distance: number;
   collected: boolean;
+  /** Visual offset above the normal coin row, in normalized viewport units. */
+  height?: number;
 }
 
 export interface Inventory {
@@ -124,6 +129,8 @@ const HAZARDS: Record<ObstacleKind, { damage: number; dirt: number; slip: number
   "road-barrier": { damage: 13, dirt: 5, slip: 0 },
   "parked-van": { damage: 20, dirt: 6, slip: 0 },
   "laundry-line": { damage: 7, dirt: 12, slip: 0 },
+  "roof-gap": { damage: 18, dirt: 0, slip: 0 },
+  "suspended-sign": { damage: 10, dirt: 0, slip: 0 },
 };
 
 const ACTION_DURATION: Record<"jump" | "slide" | "dash", number> = {
@@ -270,6 +277,29 @@ function obstacleFor(mode: UrbanMode, roll: number, difficulty: number): Obstacl
 function spawnAhead(state: RunState): Pick<RunState, "obstacles" | "pickups" | "nextId" | "seed" | "nextSpawn"> {
   let { obstacles, pickups, nextId, seed, nextSpawn } = state;
   const difficulty = clamp(state.distance / URBAN_STREETS_END, 0, 1);
+  // Authored CAP RUN beats use a monotonic cursor; do not spawn RUSH hazards
+  // before the transition, or reinterpret a lateral hazard in the new mode.
+  if (state.mode === "cap-run") {
+    while (nextSpawn < URBAN_STAGE_END) {
+      const beat = getNextRunBeat(nextSpawn);
+      if (!beat) { nextSpawn = URBAN_STAGE_END; break; }
+      if (beat.distance >= state.distance + SPAWN_AHEAD) break;
+      obstacles = [...obstacles, { id: nextId++, lane: 0, kind: beat.obstacle, distance: beat.distance, cleared: false }];
+      for (let index = 0; index < beat.coinCount; index++) {
+        const t = index / Math.max(1, beat.coinCount - 1);
+        const height = beat.coinPath === "arc" ? .09 * Math.sin(Math.PI * t) : beat.coinPath === "stair" ? .075 * t : 0;
+        pickups = [...pickups, { id: nextId++, lane: 0, kind: "coin", distance: beat.distance - 8 + index * 2, collected: false, height }];
+      }
+      // Deterministic supplies along the authored route, independent of render FPS.
+      if ([105, 253, 397, 541, 685].includes(beat.distance)) {
+        const power = POWERS[Math.floor(beat.distance / 100) % POWERS.length]!;
+        pickups = [...pickups, { id: nextId++, lane: 0, kind: "power", power, distance: beat.distance + 7, collected: false }];
+      }
+      nextSpawn = beat.distance + .01;
+    }
+    return { obstacles, pickups, nextId, seed, nextSpawn };
+  }
+  nextSpawn = Math.max(URBAN_STAGE_END + 17, nextSpawn);
   while (nextSpawn < Math.min(URBAN_STREETS_END, state.distance + SPAWN_AHEAD)) {
     let laneRoll: number;
     [laneRoll, seed] = random(seed);
@@ -282,7 +312,7 @@ function spawnAhead(state: RunState): Pick<RunState, "obstacles" | "pickups" | "
     let coinRoll: number;
     [coinRoll, seed] = random(seed);
     if (coinRoll < 0.9) {
-      const coinLane = state.mode === "cap-run" ? 0 : (LANES.find((candidate) => candidate !== lane) ?? 0);
+      const coinLane = LANES.find((candidate) => candidate !== lane) ?? 0;
       const count = 3 + Math.floor(difficulty * 2);
       for (let index = 0; index < count; index += 1) {
         pickups = [...pickups, {
@@ -302,7 +332,7 @@ function spawnAhead(state: RunState): Pick<RunState, "obstacles" | "pickups" | "
       [powerIndex, seed] = random(seed);
       pickups = [...pickups, {
         id: nextId++,
-        lane: state.mode === "cap-run" ? 0 : LANES[Math.floor(powerIndex * LANES.length)]!,
+        lane: LANES[Math.floor(powerIndex * LANES.length)]!,
         kind: "power",
         power: POWERS[Math.floor(powerIndex * POWERS.length)]!,
         distance: nextSpawn + 6,
@@ -317,10 +347,10 @@ function spawnAhead(state: RunState): Pick<RunState, "obstacles" | "pickups" | "
 
 function canClear(kind: ObstacleKind, action: RunnerAction): boolean {
   if (action === "dash") return true;
-  if (["pothole", "paint-can", "water-splash", "oil-spill", "traffic-cone", "road-barrier", "parked-van"].includes(kind)) {
+  if (["pothole", "paint-can", "water-splash", "oil-spill", "traffic-cone", "road-barrier", "parked-van", "roof-gap"].includes(kind)) {
     return action === "jump";
   }
-  if (kind === "low-gate" || kind === "laundry-line") return action === "slide";
+  if (kind === "low-gate" || kind === "laundry-line" || kind === "suspended-sign") return action === "slide";
   return false;
 }
 

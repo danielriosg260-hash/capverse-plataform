@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>RUX · visor local de animaciones</title>
+  <style>
+    :root{color-scheme:dark;font:14px/1.45 "Space Grotesk",Segoe UI,sans-serif;background:#090c0f;color:#e9eae2;--lime:#c7f23b;--line:#303840}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 52% 12%,#202a2a,#090c0f 54%)}main{width:min(1140px,100% - 32px);margin:28px auto 48px}
+    header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:0 0 16px}h1{margin:0;font-size:20px;letter-spacing:.12em}h1 span{color:var(--lime)}header small{color:#8f9a91;letter-spacing:.12em}
+    .layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;margin-top:18px}.preview,.panel{border:1px solid #303840;background:#11171c;padding:16px}.preview{display:grid;gap:14px;align-content:start}.stage{min-height:480px;display:grid;place-items:center;position:relative;overflow:hidden;background-color:#161c21;background-image:linear-gradient(45deg,#242b31 25%,transparent 25%),linear-gradient(-45deg,#242b31 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#242b31 75%),linear-gradient(-45deg,transparent 75%,#242b31 75%);background-size:24px 24px;background-position:0 0,0 12px,12px -12px,-12px 0}
+    canvas{width:min(384px,78vw);height:min(384px,78vw);image-rendering:auto}.badge{position:absolute;top:12px;left:12px;color:var(--lime);font:11px Consolas,monospace;letter-spacing:.1em}.controls{display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;gap:10px}button,select,input{font:inherit}button,select,.file-label{border:1px solid #49534c;background:#171e22;color:#e9eae2;padding:9px 12px}button{cursor:pointer}button:hover,.file-label:hover{border-color:var(--lime);color:var(--lime)}input[type=range]{width:100%;accent-color:var(--lime)}aside{display:grid;align-content:start;gap:14px}.panel{display:grid;gap:12px}.panel label{display:grid;gap:5px;color:#96a096;font-size:11px;letter-spacing:.07em}.panel select{width:100%}.file-label{display:block;text-align:center;cursor:pointer}.file-label input{display:none}.note{color:#96a096;font-size:12px}.state{min-height:32px;color:#f3c88d;font:12px/1.5 Consolas,monospace;white-space:pre-wrap}.facts{border-top:1px solid var(--line);padding-top:12px;color:#a9b2a8;font:11px/1.7 Consolas,monospace}.facts b{color:#e9eae2}
+    @media(max-width:760px){.layout{grid-template-columns:1fr}.stage{min-height:420px}.controls{grid-template-columns:auto auto 1fr}.controls label{grid-column:1/-1}.preview,.panel{padding:12px}header small{display:none}}
+  </style>
+</head>
+<body>
+<main>
+  <header><h1><span>RUX</span> / LOCAL ANIMATION VIEWER</h1><small>PNG · WEBP · PHASER ATLAS JSON</small></header>
+  <div class="layout">
+    <section class="preview">
+      <div class="stage"><span class="badge" id="badge">SIN PAQUETE CARGADO</span><canvas id="canvas" width="384" height="384"></canvas></div>
+      <div class="controls">
+        <button id="toggle" type="button">▶ Reproducir</button><button id="step" type="button">Siguiente ›</button>
+        <label>Fotograma <input id="frame" type="range" min="0" max="0" value="0"></label>
+        <label>FPS <input id="fps" type="number" min="1" max="30" value="12" style="width:64px"></label>
+      </div>
+    </section>
+    <aside>
+      <section class="panel">
+        <label class="file-label">Abrir carpeta del paquete RUX<input id="files" type="file" webkitdirectory multiple></label>
+        <p class="note">Selecciona el directorio que contiene <code>metadata/rux-atlas.json</code>, los atlas PNG/WebP y sus JSON de frames. Todo se lee localmente en este navegador.</p>
+        <label>Perspectiva<select id="view"><option value="side">Lateral · CAP RUN</option><option value="rear">Posterior · CAP RUSH</option></select></label>
+        <label>Clip<select id="clip"></select></label>
+        <button id="playClip" type="button">Reproducir clip</button>
+        <div class="state" id="state">El manifiesto de RUX aprobado todavía no está instalado.</div>
+        <div class="facts" id="facts">Pivote de juego: <b>192, 352 / 384</b><br>El visor no modifica la build del juego.</div>
+      </section>
+      <p class="note">Para crear los atlas: <code>npm run rux:pack -- --help</code>. El empaquetador acepta fotogramas PNG RGBA originales.</p>
+    </aside>
+  </div>
+</main>
+<script type="module">
+  const $ = (id) => document.getElementById(id), canvas = $("canvas"), ctx = canvas.getContext("2d");
+  const store = { files:new Map(), manifest:null, manifestPath:"", view:"side", clip:"", frames:[], index:0, playing:false, timer:0, urls:new Map(), atlases:new Map(), decoded:new Map() };
+  function say(message){ $("state").textContent=message; }
+  function relPath(file){ return file.webkitRelativePath || file.name; }
+  function lookup(path){ const normalized=path.replaceAll("\\","/").replace(/^\.\//,""); return store.files.get(normalized) || [...store.files.entries()].find(([key])=>key.endsWith("/"+normalized)||key.endsWith("/"+normalized.split("/").at(-1)))?.[1]; }
+  async function objectUrl(file){ if(!store.urls.has(file))store.urls.set(file,URL.createObjectURL(file)); return store.urls.get(file); }
+  async function loadAtlas(view,pageId){
+    const page=store.manifest.views[view].pages.find((item)=>item.id===pageId); if(!page)throw Error(`No está la página ${pageId}`);
+    if(store.atlases.has(pageId))return store.atlases.get(pageId);
+    const imageFile=lookup(page.image),jsonFile=lookup(page.atlasJson); if(!imageFile||!jsonFile)throw Error(`Faltan atlas o JSON de ${pageId}`);
+    const [imageUrl,json]=await Promise.all([objectUrl(imageFile),jsonFile.text().then(JSON.parse)]);
+    const image=new Image(); image.src=imageUrl; await image.decode();
+    const entry={image,frames:json.frames}; store.atlases.set(pageId,entry); return entry;
+  }
+  function clipNames(view){return Object.keys(store.manifest?.views?.[view]?.clips||{});}
+  async function chooseClip(){
+    store.playing=false;$("toggle").textContent="▶ Reproducir";store.view=$("view").value;store.clip=$("clip").value;
+    const clip=store.manifest.views[store.view].clips[store.clip];if(!clip)return;
+    try{
+      await Promise.all([...new Set(clip.frames.map(frame=>frame.page))].map(page=>loadAtlas(store.view,page)));
+      store.frames=clip.frames;store.index=0;$("frame").max=String(Math.max(0,store.frames.length-1));$("frame").value="0";$("fps").value=String(clip.fps);$("badge").textContent=`${store.view.toUpperCase()} / ${store.clip.toUpperCase()}`;
+      const pivot=clip.frames[0]?.pivot||store.manifest.pivot||{x:192,y:352};$("facts").innerHTML=`Cuadros: <b>${clip.frameCount}</b> · FPS original: <b>${clip.fps}</b><br>Loop: <b>${clip.loop?"sí":"no"}</b><br>Pivote: <b>${pivot.x}, ${pivot.y} / 384</b>`;
+      draw();say(`Listo: ${clip.frameCount} fotogramas. La imagen no se escala ni recentra.`);
+    }catch(error){say(error.message);}
+  }
+  function draw(){ctx.clearRect(0,0,384,384);const frame=store.frames[store.index];if(!frame)return;const atlas=store.atlases.get(frame.page),rect=atlas?.frames?.[frame.name]?.frame;if(!rect)return;ctx.drawImage(atlas.image,rect.x,rect.y,rect.w,rect.h,0,0,384,384);$("frame").value=String(store.index);$("badge").textContent=`${store.view.toUpperCase()} / ${store.clip.toUpperCase()} · ${String(store.index+1).padStart(2,"0")}/${store.frames.length}`;}
+  function tick(){if(!store.playing)return;const fps=Math.max(1,Math.min(30,Number($("fps").value)||12));store.index+=1;if(store.index>=store.frames.length){const clip=store.manifest.views[store.view].clips[store.clip];if(clip.loop)store.index=0;else{store.index=store.frames.length-1;store.playing=false;$("toggle").textContent="▶ Reproducir";draw();return;}}draw();store.timer=setTimeout(tick,1000/fps);}
+  $("files").addEventListener("change",async(event)=>{
+    for(const url of store.urls.values())URL.revokeObjectURL(url);Object.assign(store,{files:new Map(),manifest:null,manifestPath:"",atlases:new Map(),urls:new Map()});
+    for(const file of event.target.files)store.files.set(relPath(file).replaceAll("\\","/"),file);
+    const manifestEntry=[...store.files.entries()].find(([name])=>name.endsWith("metadata/rux-atlas.json"));
+    if(!manifestEntry){say("No se encontró metadata/rux-atlas.json en la carpeta elegida.");return;}
+    try{store.manifest=JSON.parse(await manifestEntry[1].text());store.manifestPath=manifestEntry[0];const views=Object.keys(store.manifest.views||{}).filter(view=>store.manifest.views[view]?.clips);if(!views.length)throw Error("El manifiesto aún no contiene atlas generados.");$("view").value=views.includes("side")?"side":views[0];$("view").disabled=views.length<2;fillClips();say(`Paquete ${store.manifest.assetVersion||"sin versión"} cargado. Revisión local; aprobación del arte sigue siendo responsabilidad del propietario.`);}catch(error){say(error.message);}
+  });
+  function fillClips(){const names=clipNames($("view").value);$("clip").innerHTML=names.map(name=>`<option value="${name}">${name.toUpperCase()}</option>`).join("");if(names.length)void chooseClip();}
+  $("view").addEventListener("change",fillClips);$("clip").addEventListener("change",()=>void chooseClip());
+  $("toggle").addEventListener("click",()=>{store.playing=!store.playing;$("toggle").textContent=store.playing?"Ⅱ Pausar":"▶ Reproducir";if(store.playing)tick();else clearTimeout(store.timer);});
+  $("step").addEventListener("click",()=>{store.playing=false;store.index=(store.index+1)%Math.max(1,store.frames.length);draw();});
+  $("frame").addEventListener("input",()=>{store.playing=false;store.index=Number($("frame").value);draw();});
+  $("playClip").addEventListener("click",()=>{void chooseClip().then(()=>{$("toggle").click();});});
+  window.addEventListener("beforeunload",()=>{for(const url of store.urls.values())URL.revokeObjectURL(url);});
+</script>
+</body>
+</html>

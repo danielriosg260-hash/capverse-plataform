@@ -1,7 +1,9 @@
-﻿import * as Phaser from "phaser";
+import * as Phaser from "phaser";
 import { DashRig } from "../characters/DashRig";
 import { advanceRun, createRun, dash, jump, moveLane, pauseRun, resumeRun, slide, startRun, activatePower, type Obstacle, type ObstacleKind, type PowerKind, type RunState } from "../core/engine";
 import { GRAPHICS_PROFILES, type GraphicsQuality } from "../config/graphics";
+import { RuxSpritePresenter } from "../characters/RuxSpritePresenter";
+import type { RunEvent } from "../core/engine";
 
 type Action = "start" | "retry" | "pause" | "left" | "right" | "jump" | "slide" | "dash" | "shield" | "magnet" | "clean" | "repair";
 const VISIBLE_DISTANCE = 54;
@@ -16,6 +18,7 @@ export class RunScene extends Phaser.Scene {
   private grainTile!: Phaser.GameObjects.TileSprite;
   private particles!: Phaser.GameObjects.Particles.ParticleEmitter;
   private dashRig!: DashRig;
+  private ruxPresenter!: RuxSpritePresenter;
   private readonly hazardSprites: Phaser.GameObjects.Image[] = [];
   private readonly pickupSprites: Phaser.GameObjects.Image[] = [];
   private quality: GraphicsQuality = "low";
@@ -27,6 +30,7 @@ export class RunScene extends Phaser.Scene {
   private visualLane = 0;
   private lastRenderedMode: RunState["mode"] = "cap-run";
   private diagnosticOpen = false;
+  private animationEvents: RunEvent[] = [];
   private frameSamples: number[] = [];
   private lastDiagnosticAt = 0;
 
@@ -39,6 +43,7 @@ export class RunScene extends Phaser.Scene {
     this.asphaltTile = this.add.tileSprite(0, 0, 1, 1, "urban-asphalt").setOrigin(0, 0).setDepth(-1).setAlpha(this.quality === "low" ? .24 : .36);
     this.grainTile = this.add.tileSprite(0, 0, 1, 1, "urban-grain").setOrigin(0, 0).setDepth(0).setAlpha(this.quality === "low" ? .16 : .25);
     this.dashRig = new DashRig(this);
+    this.ruxPresenter = new RuxSpritePresenter(this);
     this.particles = this.add.particles(0, 0, "spark", { lifespan: 360, speed: { min: 20, max: 90 }, scale: { start: .7, end: 0 }, quantity: 1, maxParticles: GRAPHICS_PROFILES[this.quality].particles, frequency: -1, tint: [0xffd073, 0x6de0ce, 0xf2795c], emitting: false }).setDepth(4);
     this.makeParticleTexture(); this.bindKeyboard(); this.buildEnvironment(); this.drawRoadStatic(); this.drawRoadMotion(0); this.drawObjects(0);
     this.resizeHandler = () => { this.buildEnvironment(); this.drawRoadStatic(); this.asphaltTile.setPosition(0, this.scale.height * .64).setSize(this.scale.width, this.scale.height * .36); this.grainTile.setPosition(0, this.scale.height * .64).setSize(this.scale.width, this.scale.height * .36); this.drawObjects(0); }; this.scale.on("resize", this.resizeHandler);
@@ -53,12 +58,12 @@ export class RunScene extends Phaser.Scene {
     this.lastWallTime = wallNow;
     let advanced = false;
     if (this.state.status === "running") {
-      const result = advanceRun(this.state, realDelta); this.state = result.state; advanced = true;
+      const result = advanceRun(this.state, realDelta); this.state = result.state; this.animationEvents.push(...result.events); advanced = true;
       if (result.events.length || wallNow - this.lastHudAt >= 125) this.publishState(result.events);
       if (this.state.mode !== this.lastRenderedMode) { this.lastRenderedMode = this.state.mode; this.drawRoadStatic(); }
     }
     if (advanced) { this.drawRoadMotion(time); this.drawObjects(time); }
-    if (this.state.status === "running" || this.state.status === "ready") this.drawPlayer(time, realDelta);
+    if (this.state.status !== "paused") this.drawPlayer(time, realDelta);
     if (this.diagnosticOpen) this.publishDiagnostics(realDelta, wallNow);
   }
 
@@ -75,7 +80,7 @@ export class RunScene extends Phaser.Scene {
       for (let index = 0; index < count; index += 1) { seed = (seed * 1664525 + 1013904223) >>> 0; const x = seed % 256; seed = (seed * 1664525 + 1013904223) >>> 0; const y = seed % 128; grain.fillStyle(index % 4 ? 0xb9c4c1 : 0xf1ac77, index % 4 ? .22 : .36); grain.fillRoundedRect(x, y, 2 + index % 6, 1 + index % 2, 1); }
       grain.generateTexture("urban-grain", 256, 128); grain.destroy();
     }
-    for (const [index, kind] of (["traffic-cone", "pothole", "paint-can", "oil-spill", "water-splash", "low-gate", "road-barrier", "parked-van", "laundry-line"] as const).entries()) {
+    for (const [index, kind] of (["traffic-cone", "pothole", "paint-can", "oil-spill", "water-splash", "low-gate", "road-barrier", "parked-van", "laundry-line", "roof-gap", "suspended-sign"] as const).entries()) {
       const key = `urban-hazard-${kind}`; if (this.textures.exists(key)) continue;
       const art = this.make.graphics({ x: 0, y: 0 });
       this.drawHazard(art, { id: index, lane: 0, kind, distance: 0, cleared: false }, 80, 86.4, 160, 120, 0);
@@ -101,7 +106,8 @@ export class RunScene extends Phaser.Scene {
     else if (action === "pause") this.state = this.state.status === "paused" ? resumeRun(this.state) : pauseRun(this.state);
     else if (action === "left" || action === "right") this.state = moveLane(this.state, action === "left" ? -1 : 1);
     else if (action === "jump") this.state = jump(this.state); else if (action === "slide") this.state = slide(this.state); else if (action === "dash") this.state = dash(this.state);
-    else if (["shield", "magnet", "clean", "repair"].includes(action)) { const result = activatePower(this.state, action as PowerKind); this.state = result.state; if (result.events.length) this.publishState(result.events, true); }
+    else if (["shield", "magnet", "clean", "repair"].includes(action)) { const result = activatePower(this.state, action as PowerKind); this.state = result.state; if (result.events.length) { this.animationEvents.push(...result.events); this.publishState(result.events, true); } }
+    if (action === "retry") { this.ruxPresenter.reset(); this.animationEvents = []; this.visualLane = 0; this.lastRenderedMode = this.state.mode; this.drawRoadStatic(); }
     if (previous !== this.state) { this.lastWallTime = performance.now(); this.publishState([], true); this.drawObjects(0); }
   };
   private onPointerDown = (pointer: Phaser.Input.Pointer): void => { this.pointerStart = { x: pointer.x, y: pointer.y, at: pointer.downTime }; };
@@ -201,9 +207,11 @@ export class RunScene extends Phaser.Scene {
   private drawPlayer(time: number, deltaSeconds = 1 / 60): void {
     const w = this.scale.width, h = this.scale.height;
     let x: number, y: number, scale: number;
-    if (this.state.mode === "cap-run") { x = w * .29; y = h * .82; scale = Math.min(1.45, h / 620); }
-    else { this.visualLane += (this.state.lane - this.visualLane) * (1 - Math.exp(-14 * deltaSeconds)); const p = this.project(this.visualLane, .83); x = p.x; y = p.y; scale = Math.min(1.25, h / 720); }
-    this.dashRig.place(x, y, scale, this.state, time);
+    if (this.state.mode === "cap-run") { x = w * .29; y = h * .82; scale = Math.min(1.7, h / 535); }
+    else { this.visualLane += (this.state.lane - this.visualLane) * (1 - Math.exp(-14 * deltaSeconds)); const p = this.project(this.visualLane, .83); x = p.x; y = p.y; scale = Math.min(1.45, h / 620); }
+    this.ruxPresenter.update(this.state, deltaSeconds, this.animationEvents); this.animationEvents = [];
+    if (this.ruxPresenter.ready) { this.dashRig.root.setVisible(false); this.ruxPresenter.place(x, y + 30 * scale, scale * .28); }
+    else { this.dashRig.root.setVisible(true); this.dashRig.place(x, y, scale, this.state, time); }
     if (this.state.action === "dash" && this.state.status === "running" && Math.floor(time / 125) !== Math.floor((time - deltaSeconds * 1000) / 125)) this.particles.emitParticleAt(x - 12, y - 20, 1);
   }
 
@@ -228,7 +236,7 @@ export class RunScene extends Phaser.Scene {
     for (const pickup of this.state.pickups) {
       if (pickup.collected) continue; const delta = pickup.distance - this.state.distance; if (delta < -2 || delta > VISIBLE_DISTANCE) continue;
       const x = this.state.mode === "cap-run" ? w * .29 + delta * w * .014 : this.project(pickup.lane, .83 * (1 - delta / VISIBLE_DISTANCE)).x;
-      const y = this.state.mode === "cap-run" ? h * (.74 - Math.max(0, 1 - delta / VISIBLE_DISTANCE) * 15) : this.project(pickup.lane, .83 * (1 - delta / VISIBLE_DISTANCE)).y - 18;
+      const y = this.state.mode === "cap-run" ? h * (.74 - (pickup.height ?? 0)) : this.project(pickup.lane, .83 * (1 - delta / VISIBLE_DISTANCE)).y - 18;
       const r = this.state.mode === "cap-run" ? Math.max(5, h * .012) : 4 + Math.max(0, 1 - delta / VISIBLE_DISTANCE) * 11;
       const key = pickup.kind === "coin" ? "urban-pickup-coin" : "urban-pickup-power";
       const sprite = this.pickupSprites[pickupIndex] ?? this.add.image(x, y, key).setDepth(3);
@@ -247,6 +255,16 @@ export class RunScene extends Phaser.Scene {
       case "traffic-cone": {
         g.fillStyle(0x37353c, 1); g.fillRoundedRect(x - w * .48, base - h * .12, w * .96, h * .18, 3); g.fillStyle(0xf27848, 1); g.fillPoints([new Phaser.Math.Vector2(x - w * .3, base - h * .1), new Phaser.Math.Vector2(x + w * .3, base - h * .1), new Phaser.Math.Vector2(x + w * .09, base - h * .94), new Phaser.Math.Vector2(x - w * .09, base - h * .94)], true, true); g.fillStyle(0xffe1ad, .92); g.fillPoints([new Phaser.Math.Vector2(x - w * .22, base - h * .42), new Phaser.Math.Vector2(x + w * .22, base - h * .42), new Phaser.Math.Vector2(x + w * .17, base - h * .57), new Phaser.Math.Vector2(x - w * .17, base - h * .57)], true, true); g.lineStyle(1, 0xffb58d, .9); g.strokePoints([new Phaser.Math.Vector2(x - w * .09, base - h * .91), new Phaser.Math.Vector2(x + w * .09, base - h * .91)]); break;
       }
+      case "roof-gap": {
+        // Playtest marker for a jump hazard, not yet a physical terrain gap.
+        g.fillStyle(0x080c10, 1); g.fillRoundedRect(x - w * .43, base - h * .23, w * .86, h * .22, 3);
+        g.fillStyle(0xe7ac62, 1); g.fillRect(x - w * .45, base - h * .25, w * .08, h * .25); g.fillRect(x + w * .37, base - h * .25, w * .08, h * .25); break;
+      }
+      case "suspended-sign": {
+        g.fillStyle(0x27313a, 1); g.fillRect(x - w * .42, base - h * .84, w * .04, h * .74); g.fillRect(x + w * .38, base - h * .84, w * .04, h * .74);
+        g.fillStyle(0xe7ad5b, 1); g.fillRoundedRect(x - w * .40, base - h * .83, w * .8, h * .36, 4);
+        g.fillStyle(0x26343d, 1); g.fillRect(x - w * .31, base - h * .73, w * .62, h * .15); break;
+      }
       case "pothole": case "oil-spill": case "water-splash": {
         const color = o.kind === "pothole" ? 0x171c22 : o.kind === "oil-spill" ? 0x513d63 : 0x438d99; g.fillStyle(color, .95); g.fillEllipse(x, base - h * .07, w, h * .29); g.fillStyle(o.kind === "pothole" ? 0x080c10 : 0xb5e8dc, .35); g.fillEllipse(x - w * .13, base - h * .12, w * .34, h * .05); g.lineStyle(2, o.kind === "pothole" ? 0xb16d53 : 0xb6e4dc, .62); g.strokeEllipse(x, base - h * .07, w * .78, h * .2); if (o.kind === "pothole") { g.lineStyle(1, 0xa77760, .9); g.beginPath(); g.moveTo(x - w * .32, base - h * .16); g.lineTo(x - w * .42, base - h * .3); g.lineTo(x - w * .3, base - h * .28); g.moveTo(x + w * .29, base - h * .16); g.lineTo(x + w * .4, base - h * .3); g.strokePath(); } break;
       }
@@ -262,7 +280,7 @@ export class RunScene extends Phaser.Scene {
         break;
       }
     }
-    if (this.state.mode === "cap-run" && o.kind !== "laundry-line" && o.kind !== "low-gate" && o.kind !== "road-barrier" && o.kind !== "parked-van") { const shine = .35 + Math.sin(time * .012 + o.id) * .15; g.fillStyle(0xffcb79, shine * .4); g.fillCircle(x - w * .2, base - h * .7, h * .08); }
+    if (this.state.mode === "cap-run" && o.kind !== "laundry-line" && o.kind !== "low-gate" && o.kind !== "road-barrier" && o.kind !== "parked-van" && o.kind !== "roof-gap" && o.kind !== "suspended-sign") { const shine = .35 + Math.sin(time * .012 + o.id) * .15; g.fillStyle(0xffcb79, shine * .4); g.fillCircle(x - w * .2, base - h * .7, h * .08); }
   }
   private project(lane: number, depth: number): { x: number; y: number } { const w = this.scale.width, h = this.scale.height, d = clamp(depth, 0, 1); return { x: w * .5 + lane * Phaser.Math.Linear(w * .05, w * .24, d), y: Phaser.Math.Linear(h * .65, h * .91, Math.pow(d, 1.35)) }; }
 }

@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "assetVersion": "0.1.0-review",
+  "character": "rux",
+  "status": "awaiting-owner-art-approval",
+  "coordinateSystem": "top-left-origin-pixels",
+  "colorSpace": "sRGB",
+  "alphaMode": "straight",
+  "sourceFrame": {
+    "width": 384,
+    "height": 384,
+    "format": "PNG",
+    "bitDepth": 8,
+    "channels": "RGBA",
+    "transparentBackground": true,
+    "contentBoundsMaximum": {
+      "width": 320,
+      "height": 340
+    },
+    "minimumSilhouettePadding": 24
+  },
+  "atlasPage": {
+    "width": 2048,
+    "height": 2048,
+    "format": "WebP-lossless-alpha-or-PNG",
+    "columns": 5,
+    "rows": 5,
+    "cellWidth": 384,
+    "cellHeight": 384,
+    "outerMargin": 56,
+    "gutter": 4,
+    "maximumFrames": 25,
+    "packingOrder": "clip-order-then-frame-index-row-major"
+  },
+  "pivot": {
+    "x": 192,
+    "y": 352,
+    "normalizedX": 0.5,
+    "normalizedY": 0.916667,
+    "meaning": "projected-midpoint-between-soles-at-ground-line",
+    "sameForEveryGameplayFrame": true
+  },
+  "views": {
+    "side": {
+      "use": "cap-run",
+      "orientation": "character-faces-screen-right; anatomical-right-side-visible",
+      "atlases": [
+        "../atlases/side/rux_side_runner_00.webp",
+        "../atlases/side/rux_side_runner_01.webp",
+        "../atlases/side/rux_side_emotes_00.webp"
+      ],
+      "clips": {
+        "idle": { "frameCount": 4, "fps": 6, "loop": true },
+        "run": { "frameCount": 8, "fps": 12, "loop": true },
+        "jump": { "frameCount": 5, "fps": 12, "loop": false },
+        "fall": { "frameCount": 3, "fps": 10, "loop": true },
+        "land": { "frameCount": 3, "fps": 12, "loop": false },
+        "slide": { "frameCount": 4, "fps": 12, "loop": true },
+        "dash": { "frameCount": 5, "fps": 15, "loop": false },
+        "hit": { "frameCount": 4, "fps": 12, "loop": false },
+        "power": { "frameCount": 6, "fps": 12, "loop": false },
+        "victory": { "frameCount": 8, "fps": 12, "loop": false },
+        "defeat": { "frameCount": 6, "fps": 10, "loop": false }
+      }
+    },
+    "rear": {
+      "use": "cap-rush",
+      "orientation": "character-faces-away-from-camera; centered-forward-axis",
+      "atlases": [
+        "../atlases/rear/rux_rear_runner_00.webp",
+        "../atlases/rear/rux_rear_runner_01.webp",
+        "../atlases/rear/rux_rear_emotes_00.webp"
+      ],
+      "clips": {
+        "idle": { "frameCount": 4, "fps": 6, "loop": true },
+        "run": { "frameCount": 8, "fps": 12, "loop": true },
+        "jump": { "frameCount": 5, "fps": 12, "loop": false },
+        "fall": { "frameCount": 3, "fps": 10, "loop": true },
+        "land": { "frameCount": 3, "fps": 12, "loop": false },
+        "slide": { "frameCount": 4, "fps": 12, "loop": true },
+        "dash": { "frameCount": 5, "fps": 15, "loop": false },
+        "hit": { "frameCount": 4, "fps": 12, "loop": false },
+        "power": { "frameCount": 6, "fps": 12, "loop": false },
+        "victory": { "frameCount": 8, "fps": 12, "loop": false },
+        "defeat": { "frameCount": 6, "fps": 10, "loop": false }
+      }
+    }
+  },
+  "frameNaming": {
+    "pattern": "rux_{view}_{clip}_{index:00}",
+    "indexBase": 0,
+    "frameOrder": "ascending",
+    "coordinates": "row-major-from-outer-margin",
+    "frameRectFormula": {
+      "x": "56 + (slot % 5) * 388",
+      "y": "56 + floor(slot / 5) * 388",
+      "width": 384,
+      "height": 384
+    }
+  },
+  "layers": {
+    "base": "clean-character-renders",
+    "optionalOverlays": ["dirt_01", "dirt_02", "damage_flash", "impact_marks"],
+    "overlayNaming": "rux_overlay_{layer}_{index:00}",
+    "faceNaming": "rux_face_{expression}_{index:00}",
+    "separateVfx": ["shield", "magnet", "clean", "repair", "dash"],
+    "vfxNaming": "rux_vfx_{power}_{index:00}"
+  },
+  "palette": {
+    "void": "#090C0F",
+    "carbon": "#171C21",
+    "graphite": "#303840",
+    "warmWhite": "#E9EAE2",
+    "pulseLime": "#C7F23B",
+    "limeShadow": "#7CA91F",
+    "signalMint": "#69E7C5",
+    "impactCoral": "#FF715F",
+    "dustUmber": "#76523C"
+  },
+  "provenance": {
+    "generator": "fill-after-external-generation",
+    "modelOrToolVersion": "",
+    "commercialUseConfirmed": false,
+    "referenceApproval": "pending-owner-review"
+  }
+}
