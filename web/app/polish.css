@@ -84,6 +84,11 @@
 .polish-page .product-description dl { margin-bottom: 0; }
 .polish-product-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .65rem; align-items: start; }
 .polish-product-actions:has(.polish-purchase-quote) { padding-block-end: 1rem; border-bottom: 1px solid var(--polish-line); }
+/* Keep the commercial actions between the heading and the description in the desktop grid. */
+.polish-page .product-layout { grid-template-rows: auto auto 1fr; }
+.polish-page .product-visual { grid-area: 1 / 1 / span 3; }
+.polish-page .polish-product-actions { grid-area: 2 / 2; }
+.polish-page .product-description { grid-area: 3 / 2; }
 .polish-purchase { width: 100%; }
 .polish-purchase-quote { display: grid; width: 100%; gap: .4rem; }
 .polish-purchase-quote > div { display: grid; gap: .15rem; }
