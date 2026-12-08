@@ -1,0 +1,29 @@
+# Lessons Learned — CAPVERSE Mobile
+
+- Expo SDK 58 usa `src/app` como raíz de rutas; `expo-router/entry` resuelve las pantallas desde ahí sin configuración extra.
+- La barra de pestañas personalizada recibe `navigateToTab` en `BottomTabBarProps` de `expo-router/js-tabs`. No asumir la API de `navigation.emit` de otras versiones.
+- React Native 0.88 eliminó `StyleSheet.absoluteFillObject` de sus tipos; usar `StyleSheet.absoluteFill`.
+- `expo-image` tipa `contentPosition` como objeto o palabras clave; `"62% center"` no compila. Usar `"center"` u objeto `{ left: "62%" }` si hace falta.
+- En SDK 58, `app.json` rechaza `newArchEnabled`, `edgeToEdgeEnabled` y `splash` de nivel superior. El splash va en el plugin `expo-splash-screen`.
+- Desde `src/features/catalogue`, un activo en `assets/images` requiere `../../../assets/images/...`; Metro falla en el export si la ruta queda corta.
+- Mantener las imágenes de producto empaquetadas evita depender de la web y funciona en Expo Go sin red externa.
+- El proveedor de catálogo debe alimentar también el rail de Inicio; de lo contrario el stock/texto remoto no se refleja en la portada.
+- Las rutas `imagen` de variantes deben construirse con el id de producto (`urban-001`) y el slug del PNG provisional, no con el prefijo del SKU (`urban`).
+- Zustand + AsyncStorage persiste como JSON en `localStorage` en web; sirve para verificar carrito, favoritos y diseños con Chrome headless sin mocks.
+- Reanimated muta `sharedValue.value` dentro de worklets; la regla `react-hooks/immutability` y `set-state-in-effect` producen falsos positivos en este patrón. Se desactivaron en `eslint.config.js` con comentario, no de forma global al monorepo.
+- Los temporizadores anidados de un toast deben guardarse en una variable externa al callback; devolver `clearTimeout` desde dentro de `setTimeout` no limpia nada.
+- Chrome headless en Windows impone un ancho mínimo de ventana (~500 px). Para probar móvil hay que usar `Emulation.setDeviceMetricsOverride` (390 × 844) por CDP.
+- Al probar rutas del export web, el servidor estático debe devolver `index.html` para rutas desconocidas; así Expo Router resuelve el 404 de marca y las rutas profundas.
+- No ejecutar `npm audit fix --force` en un proyecto Expo: puede romper el conjunto de versiones que `expo install` mantiene compatible.
+- Mantener `.env` en `.gitignore`; solo `.env.example` se versiona. Nunca incluir `service_role` ni claves privadas en una app cliente.
+- Expo Go puede probar el inicio de sesión; la confirmación de registro y la recuperación vuelven por `capverse://cuenta` y requieren development build o APK, no el esquema `exp://` de Expo Go.
+- No desmontar Expo Router al cambiar sesión: el re-montaje de `Stack` reinicia la pestaña activa; cubrir transiciones con una capa bloqueante preserva la navegación y evita mostrar datos de otra cuenta.
+- En PKCE, un callback sin verifier local produce `AuthPKCECodeVerifierMissingError`; mapearlo a enlace inválido/vencido y no exponer el mensaje crudo del proveedor.
+- Para probar recuperación PKCE, generar el verifier al solicitar el correo en el mismo navegador/dispositivo antes de simular la URL de retorno.
+- En Windows, acortar solo las fuentes CMake de Worklets/Reanimated no basta: Gesture Handler codegen también puede superar MAX_PATH. `Cmake.buildStagingDirectory` a rutas únicas `C:\qN`, más una copia física en `C:\m`, permitió compilar Android sin mezclar raíces `subst`.
+- Mantén staging CMake fuera del `build/` temporal de Gradle para que sus archivos Ninja sobrevivan a limpiezas. Build local e instalación en AVD verificados; Metro y CAPVERSE cargan. Registro real aceptado; abrir el enlace PKCE en el mismo dispositivo antes de probar login y recuperación.
+- Distingue Auth simulada de Auth real: el registro puede aceptarse y enviar correo sin confirmar la cuenta; un login rechazado no demuestra por sí solo un bug. No afirmar los flujos manuales como aprobados si quedan pausados.
+- Para Mobile, reutilizar los contratos Web existentes (RPC de preferencias/diseños/pedidos y tablas con RLS); no confundirlos con las stores locales actuales ni crear escrituras directas o esquemas duplicados.
+- Para el perfil móvil, limitar la consulta/upsert a `owner` autenticado y `display_name`, conservar RLS y no hidratar datos de cuenta dentro del store de invitado; las pruebas con mock no prueban la sesión real.
+- Preferencias compartidas: conservar la semántica explícita de Web (unión de favoritos, máximo de cantidades, eliminaciones locales); tras una lectura remota, volver a comprobar propietario/sesión y combinar con el estado local más reciente.
+- Diseños Web/Mobile solo se sincronizan si la conversión es sin pérdida; fijar y persistir el UUID antes del RPC permite reintentar sin duplicar, y una revisión concurrente debe detener la escritura.
