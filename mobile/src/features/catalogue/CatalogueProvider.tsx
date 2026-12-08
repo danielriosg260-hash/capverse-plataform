@@ -14,7 +14,7 @@ interface CatalogueContextValue {
   error: string | null;
   failure: CatalogueFailure;
   checkedAt: string | null;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<CatalogueResult>;
 }
 
 const CatalogueContext = createContext<CatalogueContextValue | null>(null);
@@ -50,7 +50,7 @@ export function CatalogueProvider({ children }: { children: ReactNode }) {
     request.current = requestId;
     setState((current) => ({ ...current, loading: true }));
     const result = await loadCatalogue();
-    if (!mounted.current || request.current !== requestId) return;
+    if (!mounted.current || request.current !== requestId) return result;
     setState({
       products: result.products,
       source: result.source,
@@ -68,6 +68,7 @@ export function CatalogueProvider({ children }: { children: ReactNode }) {
       failure: result.failure,
       checkedAt: result.checkedAt,
     });
+    return result;
   }, []);
 
   useEffect(() => {

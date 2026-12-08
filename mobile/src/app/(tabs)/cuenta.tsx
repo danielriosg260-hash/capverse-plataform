@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { PressableScale } from "@/components/ui/PressableScale";
 import { DesignPreview } from "@/components/designs/DesignPreview";
+import { OrdersSection } from "@/components/commerce/OrdersSection";
 import { useAuthStore } from "@/features/auth/auth-store";
 import { caps as localCaps } from "@/features/catalogue/caps";
 import { finishes } from "@/features/designs/palettes";
@@ -762,6 +763,8 @@ export default function AccountScreen() {
                   onPress={() => router.push("/carrito")}
                 />
               </View>
+
+              <OrdersSection />
 
               {recoveryRequired || passwordFormOpen ? (
                 passwordUpdateForm

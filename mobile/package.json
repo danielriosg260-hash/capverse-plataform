@@ -15,6 +15,7 @@
     "test:profile": "node --test tests/profile-service.test.mjs",
     "test:preferences": "node --test tests/preferences-sync.test.mjs",
     "test:designs": "node --test tests/design-sync.test.mjs",
+    "test:commerce": "node --test tests/commerce.test.mjs",
     "doctor": "npx --yes expo-doctor",
     "validate": "npm run typecheck && npm run lint && npm run doctor",
     "export:android": "expo export --platform android --output-dir dist-android",

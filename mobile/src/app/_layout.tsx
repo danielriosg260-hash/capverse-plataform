@@ -79,6 +79,8 @@ export default function RootLayout() {
                 options={{ presentation: "modal", animation: "slide_from_bottom" }}
               />
               <Stack.Screen name="mis-disenos" />
+              <Stack.Screen name="pedidos" />
+              <Stack.Screen name="pedido/[id]" />
               <Stack.Screen name="probador" />
               <Stack.Screen name="editorial" />
               <Stack.Screen name="cap-dash" />

@@ -244,3 +244,38 @@ Categorías: **A** implementada y comprobada; **B** implementada sin comprobar e
 - Validación automatizada: TypeScript, ESLint y `npm run test:designs` correctos (10 pruebas de compatibilidad, revisiones, concurrencia, conflictos, reintentos, aislamiento y límite local; mocks, no llamadas remotas).
 - Los cinco archivos de ejecución se copiaron a `C:\m` y sus SHA-256 coincidieron; el bundle virtual Android de Metro respondió HTTP 200 (11,219,875 bytes) con el código nuevo. No se recompiló ni reinició Metro.
 - Pendiente: autenticación manual aún pausada; no se probó RLS ni lectura/escritura real en Supabase. Confirmar una sesión y ejecutar respaldo/recuperación en el development client antes de considerar aprobada la sincronización remota.
+
+## Fase 2.3 — checkout, reservas y pedidos móviles
+
+Base: `origin/integration/capverse-platform` (`8915632`), rama `feat/mobile-commerce-completion`, worktree aislado. Todos los cambios están en `mobile/`; `web/`, `game/`, `main`, Vercel, `.env` y Supabase remoto no se modificaron. No se recompiló Android.
+
+### Implementado
+
+- **Checkout autenticado.** La bolsa muestra “Registrar pedido”; el invitado recibe un aviso para iniciar sesión y conserva la bolsa. Sin Supabase configurado se informa que no se puede registrar el pedido, sin simular una reserva.
+- **Resumen y precios por SKU.** Las líneas se construyen desde el carrito y el catálogo (`sku`, `quantity`, `quote`), con orden estable, máximo 18 líneas y cantidades 1–10. Los precios mostrados provienen de la variante remota cuando existe.
+- **Disponibilidad previa.** Antes del RPC se refresca `capverse_catalogue` y se exige fuente remota confirmada, `disponible === true`, stock entero suficiente y cotización igual a la mostrada. Sin confirmación no se crea una solicitud pendiente ni se llama al RPC.
+- **Idempotencia y reintentos.** La solicitud pendiente se guarda en AsyncStorage por propietario con `request_id` UUID v4 y la huella exacta del carrito. Un reintento del mismo usuario/carrito reutiliza el UUID sin repetir la validación de stock; un carrito distinto genera otro UUID. Los rechazos definitivos (`P0001`, `P0002`, `22023`, `42501`) liberan la solicitud; los errores de red, servicio o confirmación incierta la conservan para reintentar.
+- **Actualización segura del carrito.** Solo se descuentan las cantidades reservadas después de que el RPC devuelve un UUID de pedido. Cualquier fallo conserva la bolsa completa y muestra un mensaje en español.
+- **Aislamiento por cuenta.** La solicitud pendiente se indexa por `owner`; antes de aplicar el resultado se comprueba que la sesión siga siendo la misma. El historial consulta `capverse_orders` filtrando por `owner` y depende además de las políticas RLS existentes.
+- **Member Hub.** Nueva sección de pedidos en Cuenta (3 recientes), pantalla `pedidos` con historial completo y detalle `pedido/[id]` con ítems, cantidades, precios, total y aviso de “sin cobro”. Enlace “Mis pedidos” en el menú. Las pantallas refrescan al recuperar el foco para mostrar un pedido recién registrado.
+- **Errores explícitos.** Mensajes diferenciados para stock insuficiente, precio cambiado, sesión inválida, contrato inválido, almacenamiento local, red/servicio y confirmación incierta. La app nunca declara éxito sin un UUID devuelto por el RPC.
+
+### Comprobaciones ejecutadas
+
+| Comprobación | Resultado real |
+| --- | --- |
+| `npx tsc --noEmit` | Sin salida; 0 errores |
+| `npx expo lint` | Sin salida; 0 errores y 0 advertencias |
+| `npm run test:commerce` | 22/22 pruebas correctas |
+| `npm run test:auth`, `test:profile`, `test:preferences`, `test:designs` | 28/28 pruebas correctas (7 + 4 + 7 + 10) |
+| Total de pruebas móviles | 50/50 correctas |
+
+Las 22 pruebas nuevas cubren construcción y límites de líneas, stock/quote, checkout confirmado, reutilización del `request_id`, descarte de pendientes de otra cuenta o carrito, payloads manipulados, inventario no confirmado, datos cambiados, rechazos definitivos, errores de red/servicio/almacenamiento, resta del carrito, parsing y aritmética de pedidos, consultas filtradas por propietario, contrato inválido y aislamiento por cuenta. Usan dobles de prueba; no contactan Supabase.
+
+### Pruebas remotas pendientes
+
+- No se ejecutó un checkout real: el entorno de trabajo no tiene `.env` con credenciales y el inventario remoto observado previamente tenía stock 0 y `disponible: false` en las 18 variantes. No se alteró inventario ni se crearon pedidos.
+- Falta validar con una sesión confirmada y stock real: reserva, descuento de stock, idempotencia del advisory lock, RLS de `capverse_orders` y los códigos `P0001`/`P0002` del servidor.
+- No se recompiló Android ni se probó en dispositivo; la verificación fue TypeScript, ESLint y pruebas Node.
+
+Esta sección actualiza el estado de checkout y pedidos de la matriz anterior (que los marcaba como no implementados).

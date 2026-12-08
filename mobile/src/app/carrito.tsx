@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import { Image } from "expo-image";
@@ -18,6 +18,36 @@ import { useCommerceStore, cartCount } from "@/store/commerce-store";
 import { useAppStore } from "@/store/app-store";
 import { formatPrice } from "@/lib/format";
 import { haptics } from "@/lib/haptics";
+import { useAuthStore } from "@/features/auth/auth-store";
+import {
+  buildOrderLines,
+  orderMessages,
+  orderReference,
+  remainingCart,
+  runCheckout,
+  type AvailabilitySnapshot,
+} from "@/features/commerce/order-service";
+import { pendingOrderStore } from "@/features/commerce/pending-order-storage";
+import { supabase, supabaseEnabled } from "@/lib/supabase";
+import type { Cap, CatalogueSource } from "@/types/cap";
+
+function availabilityFrom(
+  freshProducts: Cap[],
+  freshSource: CatalogueSource,
+): AvailabilitySnapshot {
+  if (freshSource !== "remote") return { confirmed: false };
+  const variants: Record<string, { disponible: boolean; stock: number; quote: number }> = {};
+  for (const cap of freshProducts) {
+    for (const variant of cap.variantes) {
+      variants[variant.id] = {
+        disponible: variant.disponible === true,
+        stock: typeof variant.stock === "number" ? variant.stock : 0,
+        quote: variant.unitPriceCop ?? cap.precio,
+      };
+    }
+  }
+  return { confirmed: true, variants };
+}
 
 export default function CartScreen() {
   const insets = useSafeAreaInsets();
@@ -26,7 +56,12 @@ export default function CartScreen() {
   const removeFromCart = useCommerceStore((state) => state.removeFromCart);
   const clearCart = useCommerceStore((state) => state.clearCart);
   const showToast = useAppStore((state) => state.showToast);
-  const { products, source } = useCatalogue();
+  const { products, source, loading: catalogueLoading, refresh } = useCatalogue();
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [checkoutMessage, setCheckoutMessage] = useState<string | null>(null);
+  const [checkoutTone, setCheckoutTone] = useState<"info" | "error" | "success">("info");
+  const [placedOrderId, setPlacedOrderId] = useState<string | null>(null);
+  const checkoutLock = useRef(false);
 
   const entries = useMemo(() => {
     return Object.entries(cart).flatMap(([sku, quantity]) => {
@@ -47,6 +82,84 @@ export default function CartScreen() {
     haptics.tap();
     if (router.canGoBack()) router.back();
     else router.replace("/");
+  };
+
+  const handleCheckout = async () => {
+    if (checkoutLock.current) return;
+    haptics.tap();
+
+    const owner = useAuthStore.getState().user?.id;
+    if (!owner) {
+      setCheckoutTone("info");
+      setCheckoutMessage("Inicia sesión para registrar el pedido. Tu bolsa se conserva.");
+      return;
+    }
+    if (!supabaseEnabled || !supabase) {
+      setCheckoutTone("error");
+      setCheckoutMessage(
+        "Supabase no está configurado en esta compilación. No se puede registrar el pedido.",
+      );
+      return;
+    }
+
+    const lines = buildOrderLines(cart, products);
+    if (!lines.length) {
+      setCheckoutTone("error");
+      setCheckoutMessage(orderMessages.invalid);
+      return;
+    }
+
+    const client = supabase;
+    checkoutLock.current = true;
+    setCheckoutBusy(true);
+    setCheckoutTone("info");
+    setCheckoutMessage(null);
+    setPlacedOrderId(null);
+
+    try {
+      const result = await runCheckout(owner, lines, {
+        readPending: () => pendingOrderStore.read(owner),
+        writePending: (pending) => pendingOrderStore.write(owner, pending),
+        clearPending: () => pendingOrderStore.clear(owner),
+        checkAvailability: async () => {
+          const fresh = await refresh();
+          return availabilityFrom(fresh.products, fresh.source);
+        },
+        placeOrder: async (requestId, orderLines) => {
+          const { data, error } = await client.rpc("capverse_place_order", {
+            request_id: requestId,
+            lines: orderLines,
+          });
+          return { data, error };
+        },
+      });
+
+      if (useAuthStore.getState().user?.id !== owner) return;
+
+      if (result.status === "confirmed") {
+        useCommerceStore.getState().setCart(
+          remainingCart(useCommerceStore.getState().cart, result.lines),
+        );
+        setPlacedOrderId(result.orderId);
+        setCheckoutTone("success");
+        setCheckoutMessage(orderMessages.confirmed);
+        haptics.success();
+        showToast("Pedido registrado sin cobro");
+        void refresh();
+      } else {
+        setCheckoutTone("error");
+        setCheckoutMessage(result.message);
+        haptics.warning();
+        if (result.status === "changed" || result.status === "rejected") void refresh();
+      }
+    } catch {
+      setCheckoutTone("error");
+      setCheckoutMessage(orderMessages.uncertain);
+      haptics.warning();
+    } finally {
+      checkoutLock.current = false;
+      setCheckoutBusy(false);
+    }
   };
 
   return (
@@ -71,6 +184,7 @@ export default function CartScreen() {
                 clearCart();
                 showToast("Bolsa vaciada");
               }}
+              disabled={checkoutBusy}
               accessibilityLabel="Vaciar la bolsa"
               style={styles.clear}
             >
@@ -85,17 +199,30 @@ export default function CartScreen() {
 
       {entries.length === 0 ? (
         <View style={styles.empty}>
-          <EmptyState
-            icon="bag-handle-outline"
-            title="Tu bolsa está vacía"
-            description="Elige una variante disponible en la ficha de una gorra para empezar tu selección."
-            actionLabel="Explorar catálogo"
-            onAction={() => {
-              haptics.tap();
-              close();
-              router.push("/catalogo");
-            }}
-          />
+          {placedOrderId ? (
+            <EmptyState
+              icon="checkmark-circle-outline"
+              title="Pedido registrado"
+              description={`Pedido ${orderReference(placedOrderId)} registrado sin cobro. La reserva de inventario ya fue aplicada.`}
+              actionLabel="Ver pedido"
+              onAction={() => {
+                haptics.tap();
+                router.replace(`/pedido/${placedOrderId}`);
+              }}
+            />
+          ) : (
+            <EmptyState
+              icon="bag-handle-outline"
+              title="Tu bolsa está vacía"
+              description="Elige una variante disponible en la ficha de una gorra para empezar tu selección."
+              actionLabel="Explorar catálogo"
+              onAction={() => {
+                haptics.tap();
+                close();
+                router.push("/catalogo");
+              }}
+            />
+          )}
         </View>
       ) : (
         <>
@@ -152,6 +279,7 @@ export default function CartScreen() {
                           }}
                           accessibilityLabel={`Quitar ${cap.nombre} de la bolsa`}
                           hitSlop={8}
+                          disabled={checkoutBusy}
                           style={styles.remove}
                         >
                           <Ionicons name="trash-outline" size={16} color={colors.muted} />
@@ -176,6 +304,7 @@ export default function CartScreen() {
                               setQuantity(sku, Math.max(0, quantity - 1));
                             }}
                             accessibilityLabel={`Reducir cantidad de ${cap.nombre}`}
+                            disabled={checkoutBusy}
                             style={styles.stepButton}
                           >
                             <Ionicons name="remove" size={16} color={colors.white} />
@@ -186,7 +315,7 @@ export default function CartScreen() {
                               haptics.select();
                               setQuantity(sku, quantity + 1);
                             }}
-                            disabled={quantity >= 10}
+                            disabled={checkoutBusy || quantity >= 10}
                             accessibilityLabel={`Aumentar cantidad de ${cap.nombre}`}
                             style={styles.stepButton}
                           >
@@ -246,10 +375,27 @@ export default function CartScreen() {
                 <AppText style={styles.total}>{formatPrice(subtotal)}</AppText>
               </View>
               <View style={styles.notice}>
-                <Ionicons name="information-circle-outline" size={15} color={colors.accent} />
-                <AppText variant="detail" style={styles.noticeText}>
-                  FASE 1 SIN PAGOS NI REGISTRO DE PEDIDOS. TU BOLSA QUEDA
-                  GUARDADA EN ESTE DISPOSITIVO.
+                <Ionicons
+                  name={
+                    checkoutTone === "success"
+                      ? "checkmark-circle-outline"
+                      : checkoutTone === "error"
+                        ? "alert-circle-outline"
+                        : "information-circle-outline"
+                  }
+                  size={15}
+                  color={checkoutTone === "error" ? colors.danger : colors.accent}
+                />
+                <AppText
+                  variant="detail"
+                  tone={checkoutTone === "error" ? "danger" : undefined}
+                  style={styles.noticeText}
+                  accessibilityLiveRegion="polite"
+                >
+                  {checkoutMessage ??
+                    (supabaseEnabled
+                      ? "EL PRECIO Y LA DISPONIBILIDAD SE CONFIRMAN AL REGISTRAR EL PEDIDO. NO SE REALIZA UN COBRO."
+                      : "SUPABASE NO ESTÁ CONFIGURADO: PUEDES EXPLORAR Y GUARDAR TU BOLSA, PERO NO REGISTRAR PEDIDOS.")}
                 </AppText>
               </View>
             </View>
@@ -264,13 +410,15 @@ export default function CartScreen() {
                 <AppText style={styles.footerTotal}>{formatPrice(subtotal)}</AppText>
               </View>
               <Button
-                title="Checkout · Fase 2"
-                icon="lock-open-outline"
-                variant="secondary"
+                title={placedOrderId ? "Ver pedido" : "Registrar pedido"}
+                icon={placedOrderId ? "receipt-outline" : "lock-closed-outline"}
                 onPress={() => {
-                  haptics.warning();
-                  showToast("El checkout llega en la fase 2. Tu bolsa queda guardada.");
+                  haptics.tap();
+                  if (placedOrderId) router.replace(`/pedido/${placedOrderId}`);
+                  else void handleCheckout();
                 }}
+                loading={checkoutBusy}
+                disabled={!placedOrderId && catalogueLoading}
               />
             </View>
           </View>

@@ -150,6 +150,12 @@ export function MenuSheet() {
       badge: designs.length,
     },
     {
+      label: "Mis pedidos",
+      description: "Historial de pedidos registrados sin cobro.",
+      icon: "receipt-outline",
+      href: "/pedidos",
+    },
+    {
       label: "Probador",
       description: "Encuentra encuadre, escala y actitud.",
       icon: "scan-outline",

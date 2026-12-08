@@ -33,6 +33,7 @@ interface CommerceState {
   setQuantity: (sku: string, quantity: number) => void;
   removeFromCart: (sku: string) => void;
   clearCart: () => void;
+  setCart: (cart: Cart) => void;
   resetAccountData: () => void;
   toggleFavorite: (productId: string) => boolean;
   isFavorite: (productId: string) => boolean;
@@ -71,6 +72,7 @@ export const useCommerceStore = create<CommerceState>()(
         });
       },
       clearCart: () => set({ cart: emptyCart }),
+      setCart: (cart) => set({ cart: sanitizeCart(cart) }),
       resetAccountData: () => set({ cart: emptyCart, favorites: [] }),
       toggleFavorite: (productId) => {
         const exists = get().favorites.includes(productId);
