@@ -38,3 +38,7 @@
 - Si el catálogo devuelve texto de semilla mal codificado, corregir al leer solo las coincidencias exactas con la semilla conocida. Conservar textos editados, precios y existencias remotos.
 - En el archivo editorial, iniciar el trazado al cargar la lámina. La ampliación debe superar el tamaño de la vista en móvil y devolver el foco al botón al cerrar con Escape.
 - Probar el cierre del visor con clic y toque reales. Usar el formulario nativo `method="dialog"` y ligar el bloqueo de scroll al atributo `open`.
+- Un contrato de integración local debe rechazar hosts no locales, leer las claves de un archivo de estado no versionado y usar Mailpit para los correos; nunca imprimir credenciales.
+- PostgREST convierte SQLSTATE personalizados en HTTP 500 (`P0002`, `40001`). Clasificar por `error.code`, no por el status HTTP.
+- En Next.js 16 dev, abrir la app por `127.0.0.1` bloquea recursos `/_next/*` por origen; usar `localhost` o declarar `allowedDevOrigins` en las pruebas de navegador.
+- Los perfiles persistentes de Chrome conservan la sesión entre corridas; borrar el `user-data-dir` antes de probar registro y login.
